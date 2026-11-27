@@ -109,27 +109,52 @@ node manage.js runserver</code></pre>
         </section>
         <section id="apps">
           <div class="section-top"><span class="section-num">04</span><h2>Rutas: request, handler y respuesta</h2></div>
-          <p>Una app exporta un array de rutas en <code>routes.js</code>. Cada handler recibe <code>request</code>, <code>response</code> y el contexto con usuario, base de datos, ORM y renderizador.</p>
-          <pre><code>module.exports = [{
+          <p>Una app exporta un array de rutas en <code>routes.js</code>. Cada handler recibe <code>request</code>, <code>response</code> y un contexto con los modelos, la base de datos, el usuario autenticado y el renderizador de templates. La vista es el handler: consulta o modifica datos y construye la respuesta.</p>
+          <pre><code>const { Post } = require("./models");
+
+module.exports = [{
   method: "GET",
   path: "/blog",
-  handler(_request, response, { render, currentUser }) {
+  handler(_request, response, { render }) {
+    const posts = Post.filter({ published: true });
     response.writeHead(200, {
       "content-type": "text/html; charset=utf-8",
     });
     response.end(render("index.html", {
       title: "Blog",
-      username: currentUser?.username || "visitante",
+      posts,
     }));
   },
 }];</code></pre>
-          <p class="muted">Las rutas coinciden por método y pathname exactos. Puedes marcar una ruta como <code>loginRequired: true</code> o exigir una lista de roles/permisos; la sección de acceso muestra el ejemplo.</p>
+          <p>Este ejemplo supone que <code>Post</code> se importa desde <code>./models</code> al principio de <code>routes.js</code> y que existe <code>templates/index.html</code>. Las rutas coinciden por método y pathname exactos. Puedes marcar una ruta como <code>loginRequired: true</code> o exigir roles/permisos; consulta la sección de acceso.</p>
         </section>
         <section id="datos">
           <div class="section-top"><span class="section-num">05</span><h2>Modelos y datos con el ORM</h2></div>
-          <div class="split">
-            <div><h3>Describe los campos</h3><pre><code>const { Model, fields } =
+          <p>Declara cada modelo como una clase que extiende <code>Model</code> en <code>apps/&lt;app&gt;/models.js</code>. <code>configure()</code> asocia la clase con una tabla SQLite y define sus columnas. Los campos son obligatorios por defecto, excepto la clave primaria creada con <code>fields.id()</code>; usa <code>nullable: true</code> si un valor puede faltar.</p>
+          <h3>Tipos de campo disponibles</h3>
+          <div class="table-wrap"><table><thead><tr><th>Constructor</th><th>Tipo/valor al leer</th><th>Ejemplo</th></tr></thead><tbody>
+            <tr><td><code>fields.id()</code></td><td>INTEGER, autoincremental y clave primaria</td><td><code>id: fields.id()</code></td></tr>
+            <tr><td><code>fields.string(options)</code></td><td>Texto corto (SQLite TEXT)</td><td><code>title: fields.string()</code></td></tr>
+            <tr><td><code>fields.text(options)</code></td><td>Texto largo (SQLite TEXT)</td><td><code>body: fields.text()</code></td></tr>
+            <tr><td><code>fields.integer(options)</code></td><td>Entero</td><td><code>views: fields.integer({ default: 0 })</code></td></tr>
+            <tr><td><code>fields.boolean(options)</code></td><td>Booleano JS; se guarda como INTEGER</td><td><code>published: fields.boolean({ default: false })</code></td></tr>
+            <tr><td><code>fields.dateTime(options)</code></td><td>Fecha JS; se guarda como ISO en TEXT</td><td><code>createdAt: fields.dateTime({ nullable: true })</code></td></tr>
+            <tr><td><code>fields.json(options)</code></td><td>Objeto/array JS; se guarda como JSON en TEXT</td><td><code>metadata: fields.json({ nullable: true })</code></td></tr>
+            <tr><td><code>fields.foreignKey(table, options)</code></td><td>INTEGER con referencia a otra tabla</td><td><code>authorId: fields.foreignKey("authors")</code></td></tr>
+          </tbody></table></div>
+          <p>Los constructores aceptan opciones como <code>nullable</code>, <code>unique</code> y <code>default</code>. Las claves foráneas también aceptan <code>column</code> (por defecto <code>id</code>) y <code>onDelete</code>, por ejemplo <code>"CASCADE"</code>, <code>"RESTRICT"</code> o <code>"SET NULL"</code>. Esas reglas se aplican en SQLite; el ORM no valida formatos de negocio como email o longitud de texto.</p>
+          <h3>Ejemplo: autores y publicaciones</h3>
+          <pre><code>const { Model, fields } =
   require("../../framework/orm");
+
+class Author extends Model {}
+Author.configure({
+  table: "authors",
+  fields: {
+    id: fields.id(),
+    name: fields.string(),
+  },
+});
 
 class Post extends Model {}
 Post.configure({
@@ -137,23 +162,52 @@ Post.configure({
   fields: {
     id: fields.id(),
     title: fields.string(),
-    published: fields.boolean(),
-    authorId: fields.foreignKey("users"),
+    body: fields.text(),
+    published: fields.boolean({ default: false }),
+    authorId: fields.foreignKey("authors", { onDelete: "CASCADE" }),
   },
 });
-module.exports = { Post };</code></pre></div>
-            <div><h3>Consulta y modifica</h3><pre><code>const post = Post.create({
+module.exports = { Author, Post };</code></pre>
+          <p>Los modelos exportados desde <code>models.js</code> se cargan automáticamente si la app aparece en <code>settings.json</code>. La app creada con <code>startapp</code> ya se agrega a esa lista.</p>
+          <h3>Crear, consultar, actualizar y borrar</h3>
+          <pre><code>const author = Author.create({ name: "Ada Lovelace" });
+const post = Post.create({
   title: "Primer post",
-  published: false,
-  authorId: 1,
+  body: "Contenido del artículo",
+  authorId: author.id,
 });
+const posts = Post.all({ limit: 20, offset: 0 });
 const drafts = Post.filter({ published: false });
+const found = Post.findById(post.id);
 Post.update(post.id, { published: true });
+const total = Post.count();
 Post.delete(post.id);</code></pre>
-              <p class="muted">El driver que viene incluido es SQLite via <code>node:sqlite</code>. CRUD, campos y claves foráneas están disponibles; los drivers PostgreSQL/MySQL requieren adapters externos.</p>
-            </div>
-          </div>
-          <div class="callout warning"><strong>Estado de migraciones:</strong> <code>migrate</code> crea tablas faltantes de forma idempotente. Aún no genera operaciones para cambiar o revertir columnas en tablas existentes.</div>
+          <p><code>create()</code> devuelve la fila creada; <code>all()</code> admite paginación (por defecto hasta 100 filas); <code>filter()</code> combina igualdad de campos con AND; <code>findById()</code> devuelve la fila o <code>null</code>; <code>update()</code> devuelve la fila actualizada; <code>delete()</code> devuelve <code>true</code> si borró una fila. Los campos boolean, JSON y dateTime se convierten entre SQLite y valores JavaScript.</p>
+          <p>Para consultar desde una vista, importa el modelo en <code>routes.js</code> y pásale los resultados a una template:</p>
+          <pre><code>const { Post } = require("./models");
+
+module.exports = [{
+  method: "GET",
+  path: "/blog",
+  handler(_request, response, { render }) {
+    const posts = Post.filter({ published: true });
+    response.writeHead(200, {
+      "content-type": "text/html; charset=utf-8",
+    });
+    response.end(render("index.html", { title: "Blog", posts }));
+  },
+}];</code></pre>
+          <p>En <code>apps/blog/templates/index.html</code>:</p>
+          <pre><code>&lt;h1&gt;{{ title }}&lt;/h1&gt;
+{% for post in posts %}
+  &lt;article&gt;
+    &lt;h2&gt;{{ post.title }}&lt;/h2&gt;
+    &lt;p&gt;{{ post.body }}&lt;/p&gt;
+  &lt;/article&gt;
+{% endfor %}</code></pre>
+          <p class="muted">Las templates admiten variables y acceso por puntos como <code>{{ post.title }}</code>, además de loops. Los valores se escapan como HTML automáticamente.</p>
+          <div class="callout">Después de añadir o cambiar campos, ejecuta <code>node manage.js migrate</code>. Actualmente <code>migrate</code> crea tablas faltantes; no altera tablas existentes para añadir, eliminar o modificar columnas. Para cambios de esquema existentes, planifica una migración de datos/esquema antes de desplegar.</div>
+          <p class="muted">El driver incluido es SQLite vía <code>node:sqlite</code>. PostgreSQL y MySQL requieren adapters externos.</p>
         </section>
         <section id="templates">
           <div class="section-top"><span class="section-num">06</span><h2>Templates: los datos llegan desde el handler</h2></div>
@@ -190,6 +244,57 @@ Post.delete(post.id);</code></pre>
   },
 }</code></pre>
           <p class="muted">Superusuario omite el chequeo de permisos. Un staff obtiene permisos por asignación individual o por grupo, por ejemplo <code>blog.post.view</code>, <code>blog.post.add</code>, <code>blog.post.change</code> y <code>blog.post.delete</code>. Para métodos de escritura añade <code>csrfProtected: true</code> y envía el token de sesión en el header <code>x-csrf-token</code>.</p>
+          <h3>Agregar información propia al usuario</h3>
+          <p>Las cuentas de autenticación viven en tablas internas del framework y <code>currentUser</code> expone <code>id</code>, <code>username</code>, <code>email</code>, <code>isActive</code>, <code>isStaff</code>, <code>isSuperuser</code> y <code>role</code>. No edites la tabla interna ni guardes contraseñas en modelos de tu app. Para datos específicos del negocio, crea un modelo de perfil vinculado al id del usuario; así mantienes separadas la autenticación y la información de tu aplicación.</p>
+          <p>Por ejemplo, agrega esto a <code>apps/cuenta/models.js</code> (o al <code>models.js</code> de la app que ya tengas):</p>
+          <pre><code>const { Model, fields } =
+  require("../../framework/orm");
+
+class UserProfile extends Model {}
+UserProfile.configure({
+  table: "user_profiles",
+  fields: {
+    id: fields.id(),
+    userId: fields.foreignKey("_framework_users", {
+      unique: true,
+      onDelete: "CASCADE",
+    }),
+    bio: fields.text({ nullable: true }),
+    birthday: fields.dateTime({ nullable: true }),
+  },
+});
+
+module.exports = { UserProfile };</code></pre>
+          <p>La clave foránea garantiza como máximo un perfil por usuario y elimina el perfil si se borra la cuenta. Ejecuta <code>node manage.js migrate</code> para crear la tabla. Para un usuario existente, su perfil se crea una sola vez desde tu lógica de negocio:</p>
+          <pre><code>const user = auth.createUser({
+  username: "ada",
+  email: "ada@example.com",
+  password: "una-clave-segura",
+});
+UserProfile.create({
+  userId: user.id,
+  bio: "Matemática y escritora",
+});</code></pre>
+          <p>En una ruta protegida, consulta ese perfil con <code>currentUser.id</code>. El objeto <code>auth</code> y tus modelos también están disponibles en el contexto:</p>
+          <pre><code>const { UserProfile } = require("./models");
+
+module.exports = [{
+  method: "GET",
+  path: "/mi-perfil",
+  loginRequired: true,
+  handler(_request, response, { currentUser, render }) {
+    const profile =
+      UserProfile.filter({ userId: currentUser.id })[0];
+    response.writeHead(200, {
+      "content-type": "text/html; charset=utf-8",
+    });
+    response.end(render("profile.html", {
+      username: currentUser.username,
+      bio: profile?.bio || "Aún no has completado tu perfil.",
+    }));
+  },
+}];</code></pre>
+          <p>El flujo de creación pública de cuentas no viene habilitado por defecto. Las cuentas se crean desde el admin o desde una ruta de registro que tú implementes; cuando esa lógica cree una cuenta con <code>auth.createUser()</code>, crea también su perfil con <code>UserProfile.create()</code>. No pases datos de formulario sin validar.</p>
         </section>
         <section id="permisos">
           <div class="section-top"><span class="section-num">08</span><h2>Grupos conectan personas con permisos</h2></div>
