@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 
-const { FRAMEWORK_VERSION, startProject } = require("./lib/generator");
+const { FRAMEWORK_VERSION, startProject, upgradeProject } = require("./lib/generator");
 
 function printUsage() {
   console.log(`Uso:
   npx --yes github:jurdin32/node-app-starter startproject <nombre>
+  npx --yes github:jurdin32/node-app-starter upgrade [ruta-proyecto]
   npx --yes github:jurdin32/node-app-starter --version
 
   En desarrollo local:
   node index.js startproject <nombre>
+  node index.js upgrade [ruta-proyecto]
 
   Crea un proyecto Node.js. Dentro del proyecto:
   node manage.js startapp <nombre>
@@ -34,6 +36,12 @@ function main(args) {
     const projectPath = startProject(name, process.cwd());
     console.log(`Proyecto creado en ${projectPath}`);
     console.log(`\nSiguiente paso:\n  cd ${name}\n  node manage.js startapp hola\n  node manage.js migrate\n  node manage.js createsuperuser admin\n  node manage.js runserver`);
+    return;
+  }
+
+  if (command === "upgrade") {
+    const result = upgradeProject(name || process.cwd());
+    console.log(`Framework actualizado a ${result.version} en ${result.projectPath}`);
     return;
   }
 

@@ -106,6 +106,11 @@ node manage.js runserver</code></pre>
             <tr><td><code>check</code></td><td>Comprueba que cada app registrada tenga rutas.</td></tr>
           </tbody></table></div>
           <div class="callout">El framework no crea cuentas públicas de forma automática. Arranca con un superusuario y crea usuarios normales o staff desde el panel.</div>
+          <h3>Actualizar el runtime desde GitHub</h3>
+          <p>Para poner al día un proyecto ya creado, ejecuta este comando desde su raíz (requiere internet):</p>
+          <pre><code>npx --yes github:jurdin32/node-app-starter upgrade .</code></pre>
+          <p>También puedes indicar la ruta del proyecto: <code>npx --yes github:jurdin32/node-app-starter upgrade ../mi_proyecto</code>. El CLI obtiene la versión actual de GitHub, copia los archivos del runtime a <code>framework/</code> y actualiza <code>framework.version</code> en el <code>package.json</code> del proyecto.</p>
+          <p>El actualizador no cambia <code>apps/</code>, <code>settings.json</code>, <code>manage.js</code>, dependencias ni la base de datos. Sobrescribe los archivos del runtime con el mismo nombre, pero deja los archivos adicionales; si modificaste <code>framework/</code>, haz un backup o commit y revisa tus cambios antes de ejecutar el comando. La actualización no migra automáticamente cambios de esquema de base de datos.</p>
         </section>
         <section id="apps">
           <div class="section-top"><span class="section-num">04</span><h2>Rutas: request, handler y respuesta</h2></div>

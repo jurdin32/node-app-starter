@@ -4,7 +4,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const test = require("node:test");
-const { startProject } = require("../lib/generator");
+const { FRAMEWORK_VERSION, startProject } = require("../lib/generator");
 const { AuthService } = require("../lib/runtime/auth");
 const { createDatabase } = require("../lib/runtime/database");
 const { loadModels } = require("../lib/runtime/orm");
@@ -27,6 +27,41 @@ test("CLI help documents the GitHub invocation", () => {
   );
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /npx --yes github:jurdin32\/node-app-starter startproject <nombre>/);
+  assert.match(result.stdout, /npx --yes github:jurdin32\/node-app-starter upgrade \[ruta-proyecto\]/);
+});
+
+test("upgrade actualiza el runtime y conserva archivos de la aplicación", (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "node-app-starter-upgrade-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const projectPath = startProject("sitio", directory);
+  const customRoutePath = path.join(projectPath, "apps/welcome/routes.js");
+  const managePath = path.join(projectPath, "manage.js");
+  const packagePath = path.join(projectPath, "package.json");
+  const runtimeTemplatePath = path.join(projectPath, "framework/templates.js");
+  const expectedTemplate = fs.readFileSync(
+    path.join(__dirname, "../lib/runtime/templates.js"),
+    "utf8",
+  );
+  const customRoute = "module.exports = []; // custom route\n";
+  fs.writeFileSync(runtimeTemplatePath, "stale runtime");
+  fs.writeFileSync(customRoutePath, customRoute);
+  const manageBeforeUpgrade = fs.readFileSync(managePath, "utf8");
+
+  const result = spawnSync(
+    process.execPath,
+    [path.join(__dirname, "../index.js"), "upgrade", projectPath],
+    { encoding: "utf8" },
+  );
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Framework actualizado a/);
+  assert.equal(fs.readFileSync(runtimeTemplatePath, "utf8"), expectedTemplate);
+  assert.equal(fs.readFileSync(customRoutePath, "utf8"), customRoute);
+  assert.equal(fs.readFileSync(managePath, "utf8"), manageBeforeUpgrade);
+  assert.equal(
+    JSON.parse(fs.readFileSync(packagePath, "utf8")).framework.version,
+    FRAMEWORK_VERSION,
+  );
 });
 
 async function login(baseUrl, username, password) {
