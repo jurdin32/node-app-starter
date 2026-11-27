@@ -1,0 +1,15 @@
+{
+  "name": "node-app-starter",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Framework nativo y modular para crear aplicaciones Node.js",
+  "bin": {
+    "node-app-starter": "./index.js"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

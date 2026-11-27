@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Documentación de Node App Starter: aplicaciones, ORM, templates, login, permisos y administración.">
+    <title>Node App Starter · Guía del framework</title>
+    <style>
+      :root{font:16px/1.65 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#19354d;background:#f4f8fc;--blue:#5390CA;--blue-dark:#286da9;--blue-deep:#204f76;--blue-pale:#eaf3fb;--paper:#fff;--line:#d3e2ef;--muted:#60788d;scroll-behavior:smooth}
+      *{box-sizing:border-box}body{margin:0}a{color:var(--blue-dark);text-underline-offset:.2em}a:hover{color:#174f7e}code,pre{font-family:"SFMono-Regular",Consolas,monospace}code{overflow-wrap:anywhere}
+      .top{position:sticky;z-index:5;top:0;display:flex;min-height:64px;padding:10px clamp(18px,5vw,76px);align-items:center;justify-content:space-between;gap:20px;border-bottom:1px solid var(--line);background:#ffffffed;backdrop-filter:blur(12px)}
+      .brand{display:flex;align-items:center;gap:10px;color:#19354d;font-weight:850;text-decoration:none;white-space:nowrap}.mark{display:grid;width:34px;height:34px;border-radius:10px;color:white;background:var(--blue);place-items:center}
+      .top nav{display:flex;gap:18px;overflow-x:auto}.top nav a{color:#46657f;font-size:.84rem;font-weight:700;text-decoration:none;white-space:nowrap}
+      .hero{position:relative;overflow:hidden;padding:clamp(48px,8vw,100px) clamp(20px,9vw,140px);color:white;background:linear-gradient(115deg,#397eb9,#5390CA 55%,#7eadd7)}
+      .hero:after{position:absolute;top:-130px;right:-60px;width:430px;height:430px;border:1px solid #ffffff36;border-radius:50%;content:"";box-shadow:0 0 0 45px #ffffff0a,0 0 0 90px #ffffff08}
+      .hero-inner{position:relative;z-index:1;max-width:970px}.eyebrow{margin:0 0 12px;color:#e3f1fc;font-size:.77rem;font-weight:850;letter-spacing:.14em;text-transform:uppercase}
+      h1{max-width:850px;margin:0;font-size:clamp(2.5rem,6.3vw,5.2rem);line-height:1.04;letter-spacing:-.06em}.hero p.lead{max-width:740px;margin:20px 0 24px;color:#eff7fd;font-size:clamp(1rem,1.8vw,1.22rem)}
+      .pills{display:flex;flex-wrap:wrap;gap:9px}.pill{padding:5px 11px;border:1px solid #ffffff60;border-radius:99px;background:#ffffff19;font-size:.8rem;font-weight:700}
+      .doc-layout{display:grid;width:min(1440px,100%);margin:0 auto;grid-template-columns:250px minmax(0,1fr)}
+      .sidebar{position:sticky;top:64px;height:calc(100vh - 64px);overflow-y:auto;padding:28px 20px 36px 28px;border-right:1px solid var(--line);background:#edf4fa}
+      .sidebar strong{display:block;margin:16px 0 7px;color:var(--blue-deep);font-size:.72rem;letter-spacing:.1em;text-transform:uppercase}.sidebar a{display:block;padding:6px 9px;border-radius:7px;color:#4b6a83;font-size:.88rem;text-decoration:none}.sidebar a:hover{color:var(--blue-dark);background:#dcebf7}
+      main{min-width:0;padding:40px clamp(22px,5vw,76px) 90px}.intro{display:grid;margin-bottom:34px;padding:23px 26px;grid-template-columns:auto 1fr;gap:18px;align-items:start;border:1px solid var(--line);border-radius:16px;background:white}
+      .intro-mark{display:grid;width:42px;height:42px;border-radius:13px;color:var(--blue-dark);background:#dcebf8;font-size:1.25rem;font-weight:850;place-items:center}.intro p{margin:0;color:#526c81}
+      section{margin:0 0 52px;scroll-margin-top:88px}.section-top{display:flex;gap:13px;align-items:center;margin-bottom:17px}.section-num{display:grid;width:37px;height:37px;flex:none;border-radius:12px;color:white;background:var(--blue);font-size:.88rem;font-weight:850;place-items:center}
+      h2{margin:0;color:var(--blue-deep);font-size:clamp(1.55rem,2.7vw,2.2rem);line-height:1.2;letter-spacing:-.04em}h3{margin:22px 0 8px;color:#315f87;font-size:1.1rem}p{margin:8px 0 14px}.muted{color:var(--muted)}
+      .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:18px 0}.card{padding:18px;border:1px solid var(--line);border-radius:13px;background:var(--paper)}.card h3{margin:0 0 6px}.card p:last-child{margin-bottom:0}
+      .split{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+      pre{overflow:auto;margin:12px 0;padding:18px;border:1px solid #285577;border-radius:11px;color:#eaf4fb;background:#1f405a;font-size:.84rem;line-height:1.7;tab-size:2}
+      .table-wrap{overflow:auto;border:1px solid var(--line);border-radius:11px;background:white}table{width:100%;border-collapse:collapse}th,td{padding:11px 13px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:#315f87;background:#e8f2fa}
+      .callout{margin:17px 0;padding:16px 19px;border:1px solid #bcd6eb;border-left:4px solid var(--blue);border-radius:9px;background:#eaf3fb;color:#315a7a}.callout.warning{border-color:#ead8a8;border-left-color:#d39a28;background:#fff6dd;color:#674d15}
+      .flow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.flow div{padding:14px;border:1px solid var(--line);border-radius:10px;background:white}.flow b{display:block;color:var(--blue-dark)}
+      .button{display:inline-block;padding:9px 14px;border-radius:8px;color:white;background:var(--blue-dark);font-weight:750;text-decoration:none}
+      footer{padding:22px clamp(20px,7vw,90px);color:#eaf4fb;background:var(--blue-deep);font-size:.85rem}
+      @media(max-width:850px){.doc-layout{grid-template-columns:1fr}.sidebar{position:static;height:auto;display:flex;gap:5px;overflow-x:auto;padding:10px 18px;border-right:0;border-bottom:1px solid var(--line)}.sidebar strong{display:none}.sidebar a{white-space:nowrap}.cards{grid-template-columns:1fr}.flow{grid-template-columns:1fr 1fr}main{padding-top:27px}}
+      @media(max-width:620px){.top{align-items:flex-start;flex-direction:column;gap:7px}.top nav{width:100%}.split{grid-template-columns:1fr}.intro{grid-template-columns:1fr}.hero{padding-top:46px}.flow{grid-template-columns:1fr}}
+      @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}}
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="#inicio"><span class="mark" aria-hidden="true">N</span>Node App Starter <span class="muted">0.3.0</span></a>
+      <nav aria-label="Enlaces principales"><a href="#primeros-pasos">Empezar</a><a href="#datos">Datos</a><a href="#acceso">Login y permisos</a><a href="#admin">Admin</a></nav>
+    </header>
+    <header class="hero" id="inicio">
+      <div class="hero-inner">
+        <p class="eyebrow">Guía para construir aplicaciones</p>
+        <h1>De una estructura inicial a una app protegida.</h1>
+        <p class="lead">Crea un proyecto, instala aplicaciones, define modelos y templates, y administra los datos con usuarios y permisos. El runtime usa Node.js y SQLite nativos.</p>
+        <div class="pills"><span class="pill">v0.3.0</span><span class="pill">Node.js 22.13+</span><span class="pill">Sin dependencias para el núcleo</span><span class="pill">SQLite integrado</span></div>
+      </div>
+    </header>
+    <div class="doc-layout">
+      <nav class="sidebar" aria-label="Índice de documentación">
+        <strong>Recorrido</strong><a href="#primeros-pasos">01 · Crear proyecto</a><a href="#estructura">02 · Estructura</a><a href="#manager">03 · manage.js</a>
+        <strong>Construir</strong><a href="#apps">Apps y rutas</a><a href="#datos">ORM y base de datos</a><a href="#templates">Templates</a>
+        <strong>Proteger y gestionar</strong><a href="#acceso">Login y roles</a><a href="#permisos">Permisos de ruta</a><a href="#admin">Panel admin</a><a href="#produccion">Producción</a>
+      </nav>
+      <main>
+        <div class="intro">
+          <span class="intro-mark" aria-hidden="true">↗</span>
+          <p>La forma más sencilla de recorrer el framework es seguir el camino de una app: crearla con <code>manage.js</code>, modelar los datos, renderizar una template, iniciar sesión y gestionar el modelo desde el panel.</p>
+        </div>
+        <section id="primeros-pasos">
+          <div class="section-top"><span class="section-num">01</span><h2>Empieza por generar un proyecto</h2></div>
+          <p class="muted">Ejecuta estos comandos desde el repositorio de Node App Starter. El proyecto nuevo incluye una página de bienvenida azul con su versión, comandos, estructura y orientación de despliegue.</p>
+          <pre><code>node index.js --version
+node index.js startproject mi_proyecto
+cd mi_proyecto
+node manage.js check
+node manage.js startapp blog
+node manage.js migrate
+node manage.js createsuperuser admin
+node manage.js runserver</code></pre>
+          <p>Abre <code>http://localhost:3000/</code>; crea el usuario inicial en la terminal y luego visita <code>/login</code> y <code>/admin</code>.</p>
+        </section>
+        <section id="estructura">
+          <div class="section-top"><span class="section-num">02</span><h2>Una app por responsabilidad</h2></div>
+          <div class="split">
+            <pre><code>mi_proyecto/
+├── manage.js
+├── settings.json
+├── framework/       Runtime y ORM
+├── apps/
+│   ├── welcome/     Landing inicial
+│   └── blog/
+│       ├── models.js
+│       ├── routes.js
+│       └── templates/
+├── data/            SQLite local
+└── package.json</code></pre>
+            <div class="cards" style="grid-template-columns:1fr">
+              <article class="card"><h3>settings.json</h3><p>Puerto, lista de apps, base de datos, admin y opciones de seguridad.</p></article>
+              <article class="card"><h3>apps/&lt;nombre&gt;</h3><p>Modelos, rutas y templates que pertenecen a una funcionalidad.</p></article>
+              <article class="card"><h3>framework/</h3><p>Runtime copiado en cada proyecto para no depender de una descarga externa.</p></article>
+            </div>
+          </div>
+        </section>
+        <section id="manager">
+          <div class="section-top"><span class="section-num">03</span><h2>El manager es la caja de herramientas</h2></div>
+          <p class="muted">Ejecuta <code>node manage.js &lt;comando&gt;</code> desde la raíz del proyecto. El manager lee la configuración y coordina las operaciones habituales.</p>
+          <div class="table-wrap"><table><thead><tr><th>Comando</th><th>Qué hace</th></tr></thead><tbody>
+            <tr><td><code>startapp blog</code></td><td>Genera rutas, un modelo de ejemplo, template y registra la app.</td></tr>
+            <tr><td><code>migrate</code></td><td>Inicializa autenticación y crea las tablas que faltan para los modelos.</td></tr>
+            <tr><td><code>createsuperuser admin</code></td><td>Solicita la contraseña sin mostrarla y crea la primera cuenta privilegiada.</td></tr>
+            <tr><td><code>runserver [puerto]</code></td><td>Inicia el servidor; por omisión usa el puerto configurado (3000).</td></tr>
+            <tr><td><code>check</code></td><td>Comprueba que cada app registrada tenga rutas.</td></tr>
+          </tbody></table></div>
+          <div class="callout">El framework no crea cuentas públicas de forma automática. Arranca con un superusuario y crea usuarios normales o staff desde el panel.</div>
+        </section>
+        <section id="apps">
+          <div class="section-top"><span class="section-num">04</span><h2>Rutas: request, handler y respuesta</h2></div>
+          <p>Una app exporta un array de rutas en <code>routes.js</code>. Cada handler recibe <code>request</code>, <code>response</code> y el contexto con usuario, base de datos, ORM y renderizador.</p>
+          <pre><code>module.exports = [{
+  method: "GET",
+  path: "/blog",
+  handler(_request, response, { render, currentUser }) {
+    response.writeHead(200, {
+      "content-type": "text/html; charset=utf-8",
+    });
+    response.end(render("index.html", {
+      title: "Blog",
+      username: currentUser?.username || "visitante",
+    }));
+  },
+}];</code></pre>
+          <p class="muted">Las rutas coinciden por método y pathname exactos. Puedes marcar una ruta como <code>loginRequired: true</code> o exigir una lista de roles/permisos; la sección de acceso muestra el ejemplo.</p>
+        </section>
+        <section id="datos">
+          <div class="section-top"><span class="section-num">05</span><h2>Modelos y datos con el ORM</h2></div>
+          <div class="split">
+            <div><h3>Describe los campos</h3><pre><code>const { Model, fields } =
+  require("../../framework/orm");
+
+class Post extends Model {}
+Post.configure({
+  table: "posts",
+  fields: {
+    id: fields.id(),
+    title: fields.string(),
+    published: fields.boolean(),
+    authorId: fields.foreignKey("users"),
+  },
+});
+module.exports = { Post };</code></pre></div>
+            <div><h3>Consulta y modifica</h3><pre><code>const post = Post.create({
+  title: "Primer post",
+  published: false,
+  authorId: 1,
+});
+const drafts = Post.filter({ published: false });
+Post.update(post.id, { published: true });
+Post.delete(post.id);</code></pre>
+              <p class="muted">El driver que viene incluido es SQLite via <code>node:sqlite</code>. CRUD, campos y claves foráneas están disponibles; los drivers PostgreSQL/MySQL requieren adapters externos.</p>
+            </div>
+          </div>
+          <div class="callout warning"><strong>Estado de migraciones:</strong> <code>migrate</code> crea tablas faltantes de forma idempotente. Aún no genera operaciones para cambiar o revertir columnas en tablas existentes.</div>
+        </section>
+        <section id="templates">
+          <div class="section-top"><span class="section-num">06</span><h2>Templates: los datos llegan desde el handler</h2></div>
+          <div class="split">
+            <pre><code>&lt;h1&gt;{{ title }}&lt;/h1&gt;
+&lt;p&gt;Escrito por {{ author.name }}&lt;/p&gt;
+{% for post in posts %}
+  &lt;article&gt;{{ post.title }}&lt;/article&gt;
+{% endfor %}</code></pre>
+            <div><p>Guarda el archivo en <code>apps/blog/templates/index.html</code>. En la ruta llama:</p><pre><code>render("index.html", {
+  title: "Novedades",
+  author: { name: "Ada" },
+  posts: [{ title: "Hola Node" }],
+});</code></pre><p class="muted">Soporta variables, acceso con puntos y loops. Los valores se escapan como HTML y las templates no ejecutan JavaScript.</p></div>
+          </div>
+        </section>
+        <section id="acceso">
+          <div class="section-top"><span class="section-num">07</span><h2>Una identidad para toda la aplicación</h2></div>
+          <p>El login utiliza usuarios persistidos en SQLite, contraseñas derivadas con scrypt, sesiones de servidor, cookies HttpOnly/SameSite, token CSRF en formularios y cierre de sesión por POST. La cuenta inicial se crea con <code>createsuperuser</code>; no hay registro público por defecto.</p>
+          <div class="cards">
+            <article class="card"><h3>Usuario normal</h3><p>Puede iniciar sesión y acceder a las rutas protegidas que le correspondan.</p></article>
+            <article class="card"><h3>Staff</h3><p>Puede entrar al panel y gestionar solo modelos/acciones que tenga asignados.</p></article>
+            <article class="card"><h3>Superusuario</h3><p>Acceso total al admin, usuarios, grupos y permisos.</p></article>
+          </div>
+          <p>El usuario actual está disponible como <code>currentUser</code> en el contexto de la ruta. Para proteger un endpoint, añade metadatos declarativos:</p>
+          <pre><code>{
+  method: "GET",
+  path: "/cuenta",
+  loginRequired: true,
+  roles: ["staff"],
+  permission: "blog.post.view",
+  handler(request, response, { currentUser }) {
+    // Respuesta para el usuario autenticado y autorizado
+  },
+}</code></pre>
+          <p class="muted">Superusuario omite el chequeo de permisos. Un staff obtiene permisos por asignación individual o por grupo, por ejemplo <code>blog.post.view</code>, <code>blog.post.add</code>, <code>blog.post.change</code> y <code>blog.post.delete</code>. Para métodos de escritura añade <code>csrfProtected: true</code> y envía el token de sesión en el header <code>x-csrf-token</code>.</p>
+        </section>
+        <section id="permisos">
+          <div class="section-top"><span class="section-num">08</span><h2>Grupos conectan personas con permisos</h2></div>
+          <div class="flow"><div><b>Modelo instalado</b>El sistema registra view/add/change/delete.</div><div><b>Grupo</b>El superusuario asigna permisos al grupo.</div><div><b>Usuario staff</b>Se añade a uno o más grupos.</div><div><b>Request</b>El framework verifica rol y permiso antes del handler.</div></div>
+          <p class="muted">El panel permite administrar grupos, permisos y membresías. No concedas permisos a usuarios normales por accidente y revisa rutas personalizadas que tengan operaciones de escritura.</p>
+        </section>
+        <section id="admin">
+          <div class="section-top"><span class="section-num">09</span><h2>El admin es una consola de trabajo</h2></div>
+          <p>Después de iniciar sesión en <code>/login</code>, el panel <code>/admin</code> muestra los modelos permitidos. Desde ahí se pueden listar, crear, editar y eliminar registros; los formularios usan CSRF y respetan permisos por acción. El superusuario también puede administrar usuarios, activar/desactivar cuentas, restablecer contraseña, asignar grupos y editar permisos de grupo.</p>
+          <div class="callout">Los formularios administrativos son server-rendered y usan el renderer nativo. Asegúrate de ejecutar <code>migrate</code> antes de usar los modelos en el panel.</div>
+        </section>
+        <section id="produccion">
+          <div class="section-top"><span class="section-num">10</span><h2>Antes de publicar</h2></div>
+          <ol><li>Usa Node 22.13 o superior y almacenamiento persistente para SQLite.</li><li>Ejecuta <code>node manage.js check</code> y <code>node manage.js migrate</code>.</li><li>Crea el superusuario desde una terminal interactiva.</li><li>Sirve detrás de HTTPS y configura <code>security.secureCookies: true</code>.</li><li>Protege backups, limita permisos staff y añade monitoreo de sesiones/inicios de sesión.</li></ol>
+          <div class="callout warning">El límite de intentos fallidos vive en memoria del proceso; para varias instancias se necesita un backend compartido. El sistema es una base inicial: revisa requisitos de seguridad y datos antes de desplegar producción.</div>
+        </section>
+      </main>
+    </div>
+    <footer>Node App Starter 0.3.0 · Documentación estática · Estilos y contenido incluidos localmente.</footer>
+  </body>
+</html>
