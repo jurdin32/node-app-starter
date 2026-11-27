@@ -178,6 +178,8 @@ test("startproject genera un proyecto que sirve la ruta de una app", async (t) =
   assert.match(welcomeMarkup, /--blue:#5390CA/);
   assert.match(welcomeMarkup, /\.hero\{display:grid;width:100%/);
   assert.match(welcomeMarkup, /\.content\{width:100%/);
+  assert.match(welcomeMarkup, /href="\/saludo"/);
+  assert.doesNotMatch(welcomeMarkup, /href="\/saludo\/private"/);
 
   const adminLogin = await login(baseUrl, "admin", "correct-horse-battery");
   assert.equal(adminLogin.response.status, 303);

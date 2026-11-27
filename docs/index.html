@@ -52,7 +52,7 @@
     <div class="doc-layout">
       <nav class="sidebar" aria-label="Índice de documentación">
         <strong>Recorrido</strong><a href="#primeros-pasos">01 · Crear proyecto</a><a href="#estructura">02 · Estructura</a><a href="#manager">03 · manage.js</a>
-        <strong>Construir</strong><a href="#apps">Apps y rutas</a><a href="#datos">ORM y base de datos</a><a href="#postgresql">PostgreSQL</a><a href="#templates">Templates</a>
+        <strong>Construir</strong><a href="#apps">Apps y rutas</a><a href="#tutorial">Tutorial de tareas</a><a href="#datos">ORM y base de datos</a><a href="#postgresql">PostgreSQL</a><a href="#templates">Templates</a>
         <strong>Proteger y gestionar</strong><a href="#acceso">Login y roles</a><a href="#permisos">Permisos de ruta</a><a href="#admin">Panel admin</a><a href="#produccion">Producción</a>
       </nav>
       <main>
@@ -85,6 +85,7 @@ node manage.js runserver</code></pre>
 │   └── blog/
 │       ├── models.js
 │       ├── routes.js
+│       ├── views.js
 │       └── templates/
 ├── data/            SQLite local
 └── package.json</code></pre>
@@ -135,28 +136,76 @@ module.exports = {
           <p>Para poner al día un proyecto ya creado, ejecuta este comando desde su raíz (requiere internet):</p>
           <pre><code>npx --yes github:jurdin32/node-app-starter upgrade .</code></pre>
           <p>También puedes indicar la ruta del proyecto: <code>npx --yes github:jurdin32/node-app-starter upgrade ../mi_proyecto</code>. El CLI obtiene la versión actual de GitHub, copia los archivos del runtime a <code>framework/</code> y actualiza <code>framework.version</code> en el <code>package.json</code> del proyecto.</p>
-          <p>El actualizador no cambia <code>apps/</code>, <code>settings.js</code> (ni el <code>settings.json</code> de proyectos antiguos), <code>manage.js</code>, dependencias ni la base de datos. Sobrescribe los archivos del runtime con el mismo nombre, pero deja los archivos adicionales; si modificaste <code>framework/</code>, haz un backup o commit y revisa tus cambios antes de ejecutar el comando. La actualización no migra automáticamente cambios de esquema de base de datos.</p>
+          <p>El actualizador no cambia <code>apps/</code>, <code>settings.js</code> (ni el <code>settings.json</code> de proyectos antiguos), <code>manage.js</code>, dependencias ni la base de datos. Sobrescribe los archivos del runtime con el mismo nombre, pero deja los archivos adicionales; si modificaste <code>framework/</code>, haz un backup o commit y revisa tus cambios antes de ejecutar el comando. Tampoco reemplaza la bienvenida ni los scaffolds de <code>startapp</code> de proyectos existentes: los cambios del generador se aplican al crear proyectos o apps nuevas. La actualización no migra automáticamente cambios de esquema de base de datos.</p>
         </section>
         <section id="apps">
           <div class="section-top"><span class="section-num">04</span><h2>Rutas: request, handler y respuesta</h2></div>
-          <p>Una app exporta un array de rutas en <code>routes.js</code>. Cada handler recibe <code>request</code>, <code>response</code> y un contexto con los modelos, la base de datos, el usuario autenticado y el renderizador de templates. La vista es el handler: consulta o modifica datos y construye la respuesta.</p>
-          <pre><code>const { Post } = require("./models");
+          <p>Una app declara sus URLs en <code>routes.js</code>, que enlaza método y ruta con una función de <code>views.js</code>. La función de vista recibe <code>request</code>, <code>response</code> y un contexto con los modelos, la base de datos, el usuario autenticado y el renderizador de templates. Es el patrón URL → view de Django, expresado con módulos Node.js.</p>
+          <pre><code>const views = require("./views");
 
 module.exports = [{
   method: "GET",
   path: "/blog",
-  handler(_request, response, { render }) {
-    const posts = Post.filter({ published: true });
-    response.writeHead(200, {
-      "content-type": "text/html; charset=utf-8",
-    });
-    response.end(render("index.html", {
-      title: "Blog",
-      posts,
-    }));
-  },
+  name: "Blog",
+  handler: views.list,
 }];</code></pre>
-          <p>Este ejemplo supone que <code>Post</code> se importa desde <code>./models</code> al principio de <code>routes.js</code> y que existe <code>templates/index.html</code>. Las rutas coinciden por método y pathname exactos. Puedes marcar una ruta como <code>loginRequired: true</code> o exigir roles/permisos; consulta la sección de acceso.</p>
+          <p>La vista <code>views.list</code> consulta el modelo y renderiza una template. Las rutas coinciden por método y pathname exactos. Puedes marcar una ruta como <code>loginRequired: true</code> o exigir roles/permisos; consulta la sección de acceso.</p>
+          <p>La página de bienvenida enlaza automáticamente las rutas GET de las apps. Usa <code>name</code> para el texto del enlace (si no se indica, se muestra la ruta) y <code>hideFromWelcome: true</code> para ocultar una ruta, por ejemplo una página privada.</p>
+          <h3 id="tutorial">Tutorial rápido: una lista de tareas</h3>
+          <p>Este recorrido crea una app pequeña de principio a fin: modelo, vista, URL, template y datos creados desde el admin. Desde la raíz de tu proyecto ejecuta:</p>
+          <pre><code>node manage.js startapp tareas</code></pre>
+          <p>La app aparece automáticamente en <code>settings.js</code> porque el framework descubre las carpetas dentro de <code>apps/</code>. Reemplaza el contenido de <code>apps/tareas/models.js</code> con el modelo:</p>
+          <pre><code>const { Model, fields } =
+  require("../../framework/orm");
+
+class Task extends Model {}
+Task.configure({
+  table: "tasks",
+  fields: {
+    id: fields.id(),
+    title: fields.string(),
+    completed: fields.boolean({ default: false }),
+  },
+});
+
+module.exports = { Task };</code></pre>
+          <p>Crea <code>apps/tareas/views.js</code>. La vista obtiene los registros y entrega los datos a la plantilla:</p>
+          <pre><code>const { Task } = require("./models");
+
+function list(_request, response, { render }) {
+  const tasks = Task.all();
+  response.writeHead(200, {
+    "content-type": "text/html; charset=utf-8",
+  });
+  response.end(render("index.html", {
+    title: "Mis tareas",
+    tasks,
+  }));
+}
+
+module.exports = { list };</code></pre>
+          <p>En <code>apps/tareas/routes.js</code>, enlaza la URL con esa vista y dale un nombre para el enlace de bienvenida:</p>
+          <pre><code>const views = require("./views");
+
+module.exports = [{
+  method: "GET",
+  path: "/tareas",
+  name: "Mis tareas",
+  handler: views.list,
+}];</code></pre>
+          <p>Crea <code>apps/tareas/templates/index.html</code> para mostrar la lista:</p>
+          <pre><code>&lt;h1&gt;{{ title }}&lt;/h1&gt;
+{% for task in tasks %}
+  &lt;article&gt;
+    &lt;h2&gt;{{ task.title }}&lt;/h2&gt;
+    &lt;p&gt;Completada: {{ task.completed }}&lt;/p&gt;
+  &lt;/article&gt;
+{% endfor %}</code></pre>
+          <p>Prepara la base, crea el superusuario e inicia el servidor:</p>
+          <pre><code>node manage.js migrate
+node manage.js createsuperuser admin
+node manage.js runserver</code></pre>
+          <p>Abre <code>/admin</code>, inicia sesión y añade registros en el modelo <code>Task</code>. Luego visita <code>/</code>: verás el enlace <strong>Mis tareas</strong>; al abrirlo, la URL <code>/tareas</code> ejecuta <code>views.list</code> y muestra los registros.</p>
         </section>
         <section id="datos">
           <div class="section-top"><span class="section-num">05</span><h2>Modelos y datos con el ORM</h2></div>
@@ -301,7 +350,7 @@ module.exports = [{
 }</code></pre>
           <p class="muted">Superusuario omite el chequeo de permisos. Un staff obtiene permisos por asignación individual o por grupo, por ejemplo <code>blog.post.view</code>, <code>blog.post.add</code>, <code>blog.post.change</code> y <code>blog.post.delete</code>. Para métodos de escritura añade <code>csrfProtected: true</code> y envía el token de sesión en el header <code>x-csrf-token</code>.</p>
           <h3>Agregar información propia al usuario</h3>
-          <p>Las cuentas de autenticación viven en tablas internas del framework y <code>currentUser</code> expone <code>id</code>, <code>username</code>, <code>email</code>, <code>isActive</code>, <code>isStaff</code>, <code>isSuperuser</code> y <code>role</code>. No edites la tabla interna ni guardes contraseñas en modelos de tu app. Para datos específicos del negocio, crea un modelo de perfil vinculado al id del usuario; así mantienes separadas la autenticación y la información de tu aplicación.</p>
+          <p>Las cuentas de autenticación viven en tablas internas del framework y <code>currentUser</code> expone <code>id</code>, <code>username</code>, <code>email</code>, <code>isActive</code>, <code>isStaff</code>, <code>isSuperuser</code> y <code>role</code>. No edites la tabla interna ni guardes contraseñas en modelos de tu app. Como en Django cuando se extiende un usuario con un perfil y una relación uno-a-uno, crea tu propio modelo con una clave foránea única al usuario del framework. El usuario de autenticación no es una subclase del ORM de la app.</p>
           <p>Por ejemplo, agrega esto a <code>apps/cuenta/models.js</code> (o al <code>models.js</code> de la app que ya tengas):</p>
           <pre><code>const { Model, fields } =
   require("../../framework/orm");

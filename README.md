@@ -39,9 +39,11 @@ npx --yes github:jurdin32/node-app-starter upgrade .
 
 El comando descarga la versión actual desde GitHub, actualiza los archivos de `framework/` y el campo `framework.version` del `package.json` del proyecto. No modifica `apps/`, `settings.js` (ni el `settings.json` de proyectos antiguos), `manage.js` ni la base de datos. Haz un backup o commit antes de actualizar: los archivos del runtime que tengan el mismo nombre serán reemplazados, por lo que las personalizaciones dentro de `framework/` se perderán.
 
+El actualizador solo cambia el runtime: no reemplaza la bienvenida ni actualiza los scaffolds de `startapp` en proyectos existentes. Las mejoras del generador se aplican al crear proyectos o apps nuevas.
+
 ## Funcionalidades
 
-- Apps modulares con rutas, modelos y templates.
+- Apps modulares con URLs, vistas, modelos y templates.
 - ORM SQLite nativo con CRUD, campos, claves foráneas y transacciones.
 - Templates con `{{ variables }}`, acceso por puntos, loops y escape HTML.
 - Sesiones, hash de contraseñas scrypt, protección CSRF y cierre de sesión.
