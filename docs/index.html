@@ -38,7 +38,7 @@
   </head>
   <body>
     <header class="top">
-      <a class="brand" href="#inicio"><span class="mark" aria-hidden="true">N</span>Node App Starter <span class="muted">0.3.1</span></a>
+      <a class="brand" href="#inicio"><span class="mark" aria-hidden="true">N</span>Node App Starter <span class="muted">0.3.2</span></a>
       <nav aria-label="Enlaces principales"><a href="#primeros-pasos">Empezar</a><a href="#datos">Datos</a><a href="#acceso">Login y permisos</a><a href="#admin">Admin</a></nav>
     </header>
     <header class="hero" id="inicio">
@@ -46,7 +46,7 @@
         <p class="eyebrow">Guía para construir aplicaciones</p>
         <h1>De una estructura inicial a una app protegida.</h1>
         <p class="lead">Crea un proyecto, instala aplicaciones, define modelos y templates, y administra los datos con usuarios y permisos. El runtime usa Node.js y SQLite nativos.</p>
-        <div class="pills"><span class="pill">v0.3.1</span><span class="pill">Node.js 22.13+</span><span class="pill">Sin dependencias para el núcleo</span><span class="pill">SQLite integrado</span></div>
+        <div class="pills"><span class="pill">v0.3.2</span><span class="pill">Node.js 22.13+</span><span class="pill">Sin dependencias para el núcleo</span><span class="pill">SQLite integrado</span></div>
       </div>
     </header>
     <div class="doc-layout">
@@ -435,28 +435,24 @@ main().catch((error) =&gt; {
             <article class="card"><h3>Staff</h3><p>Puede entrar al panel y gestionar solo modelos/acciones que tenga asignados.</p></article>
             <article class="card"><h3>Superusuario</h3><p>Acceso total al admin, usuarios, grupos y permisos.</p></article>
           </div>
-          <p>El usuario actual está disponible como <code>currentUser</code> en el contexto de la ruta. Para proteger un endpoint, añade metadatos declarativos:</p>
+          <p>En las vistas nuevas, el usuario autenticado está en <code>request.user</code>. Protege un endpoint con <code>loginRequired</code>, permisos o roles según lo que necesites; exigir un rol es opcional:</p>
           <pre><code>{
   method: "GET",
   path: "/cuenta",
   app: "cuenta",
   loginRequired: true,
-  roles: ["staff"],
   permission: "blog.post.view",
   handler: appViews.get("cuenta").index,
 }</code></pre>
           <p class="muted">Superusuario omite el chequeo de permisos. Un staff obtiene permisos por asignación individual o por grupo, por ejemplo <code>blog.post.view</code>, <code>blog.post.add</code>, <code>blog.post.change</code> y <code>blog.post.delete</code>. Para métodos de escritura añade <code>csrfProtected: true</code> y envía el token de sesión en el header <code>x-csrf-token</code>.</p>
           <h3>Listar usuarios y mostrarlos en una template</h3>
-          <p>En una vista autorizada, usa <code>auth.listUsers()</code>. Devuelve los datos públicos (id, nombre, email y roles/estado), nunca los hashes de contraseña. Limita la lista a staff o superusuarios:</p>
+          <p>El modelo integrado se consulta con <code>request.User.all()</code>, igual de directo que consultar un modelo de la app. Devuelve usuarios públicos (id, nombre, email y estado/rol), nunca hashes de contraseñas:</p>
           <pre><code>const { render } = require("../../framework/views");
 
 function listUsers(request) {
-  const users = request.auth.listUsers().map(({ username, email, role }) =&gt; ({
-    username,
-    email,
-    role,
-  }));
-  return render(request, "users.html", { users });
+  return render(request, "users.html", {
+    users: request.User.all(),
+  });
 }
 
 module.exports = { listUsers };</code></pre>
@@ -467,7 +463,7 @@ module.exports = { listUsers };</code></pre>
   name: "Usuarios",
   app: "cuenta",
   loginRequired: true,
-  roles: ["staff"],
+  permission: "auth.user.view",
   handler: appViews.get("cuenta").listUsers,
 }</code></pre>
           <p>Comprueba también que el mapa de vistas del mismo archivo tenga la entrada <code>["cuenta", require("../apps/cuenta/views") ]</code>; <code>startapp cuenta</code> normalmente la agrega automáticamente.</p>
@@ -478,7 +474,7 @@ module.exports = { listUsers };</code></pre>
   &lt;li&gt;{{ user.username }} | {{ user.email }} | {{ user.role }}&lt;/li&gt;
 {% endfor %}
 &lt;/ul&gt;</code></pre>
-          <p>La ruta requiere inicio de sesión y rol staff; un superusuario también puede verla. No publiques una lista completa de usuarios en una ruta anónima.</p>
+          <p><code>auth.user.view</code> se registra automáticamente. Así, cualquier usuario autenticado al que le asignes ese permiso (directamente o mediante un grupo) puede consultar la lista, sin ser staff. El superusuario conserva acceso total. Asigna el permiso desde el admin en usuarios o grupos; sin el permiso, la ruta responde 403. No publiques una lista completa de usuarios en una ruta anónima.</p>
           <h3>Agregar información propia al usuario</h3>
           <p>Las cuentas de autenticación viven en tablas internas del framework. El login integrado usa nombre de usuario y contraseña; <code>currentUser</code> expone <code>id</code>, <code>username</code>, <code>email</code>, <code>isActive</code>, <code>isStaff</code>, <code>isSuperuser</code> y <code>role</code>. No edites la tabla interna ni guardes contraseñas en modelos de tu app. Para añadir campos como teléfono o fecha de nacimiento, usa el patrón de perfil uno-a-uno de abajo. Crea cuentas con <code>auth.createUser()</code>: así quedan en el mismo sistema de autenticación, y el framework mantiene su login, sesión, permisos y <code>currentUser</code> en toda la app. El modelo interno no es una subclase extensible del ORM; reemplazar el proveedor de autenticación o cambiar el identificador de login no está soportado actualmente.</p>
           <p>Por ejemplo, agrega esto a <code>apps/cuenta/models.js</code> (o al <code>models.js</code> de la app que ya tengas):</p>
@@ -547,6 +543,6 @@ module.exports = [{
         </section>
       </main>
     </div>
-    <footer>Node App Starter 0.3.1 · Documentación estática · Estilos y contenido incluidos localmente.</footer>
+    <footer>Node App Starter 0.3.2 · Documentación estática · Estilos y contenido incluidos localmente.</footer>
   </body>
 </html>

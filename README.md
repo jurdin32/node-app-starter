@@ -1,6 +1,6 @@
 # Node App Starter
 
-Framework modular para crear aplicaciones Node.js, inspirado en Django. Versión actual: **0.3.1**.
+Framework modular para crear aplicaciones Node.js, inspirado en Django. Versión actual: **0.3.2**.
 
 El núcleo usa APIs integradas de Node.js y SQLite (`node:sqlite`), sin paquetes externos. Requiere Node.js 22.13 o superior.
 
@@ -45,6 +45,7 @@ El actualizador no reemplaza la bienvenida ni los archivos de vistas existentes.
 
 - Apps modulares con template inicial estilizada y CSS de ejemplo en `apps/<nombre>/static/css/`.
 - Vistas nuevas estilo Django: una función recibe `request` y devuelve `render(request, plantilla, contexto)`; las firmas antiguas siguen funcionando.
+- Modelo de autenticación consultable con `request.User.all()` y permiso `auth.user.view`.
 - Servidor de desarrollo con reinicio automático al cambiar apps, configuración o runtime.
 - ORM SQLite nativo con CRUD, campos, claves foráneas y transacciones.
 - Templates con `{{ variables }}`, acceso por puntos, loops y escape HTML.

@@ -582,9 +582,16 @@ test("startproject genera un proyecto que sirve la ruta de una app", async (t) =
   const viewPermission = auth.listPermissions().find(
     (permission) => permission.codename === "saludo.item.view",
   );
+  const userViewPermission = auth.listPermissions().find(
+    (permission) => permission.codename === "auth.user.view",
+  );
+  assert.ok(userViewPermission);
   auth.setGroupPermissions(groupId, [viewPermission.id]);
   auth.setUserGroups(staff.id, [groupId]);
+  auth.setUserPermissions(regular.id, [userViewPermission.id]);
   assert.equal(auth.hasPermission(staff, "saludo.item.view"), true);
+  assert.equal(auth.hasPermission(staff, "auth.user.view"), false);
+  assert.equal(auth.hasPermission(regular, "auth.user.view"), true);
   assert.notEqual(
     database.get("SELECT password_hash FROM _framework_users WHERE username = ?", "admin").password_hash,
     "correct-horse-battery",
@@ -599,11 +606,21 @@ test("startproject genera un proyecto que sirve la ruta de una app", async (t) =
   let projectRoutes = fs.readFileSync(projectRoutesPath, "utf8");
   projectRoutes = projectRoutes.replace(
     "const appViews = new Map([",
-    'const { redirect } = require("../framework/views");\n\nconst appViews = new Map([',
+    'const { redirect, render } = require("../framework/views");\n\nconst appViews = new Map([',
   );
   projectRoutes = projectRoutes.replace(
     "  // APP_ROUTES",
     `  {
+    method: "GET",
+    path: "/usuarios",
+    app: "saludo",
+    loginRequired: true,
+    permission: "auth.user.view",
+    handler(request) {
+      return render(request, "users.html", { users: request.User.all() });
+    },
+  },
+  {
     method: "GET",
     path: "/redirect-test",
     handler() {
@@ -613,6 +630,10 @@ test("startproject genera un proyecto que sirve la ruta de una app", async (t) =
   // APP_ROUTES`,
   );
   fs.writeFileSync(projectRoutesPath, projectRoutes);
+  fs.writeFileSync(
+    path.join(projectPath, "apps/saludo/templates/users.html"),
+    "<ul>{% for user in users %}<li>{{ user.username }}</li>{% endfor %}</ul>\n",
+  );
 
   const { createServer } = require(path.join(projectPath, "src/server.js"));
   const server = createServer(settings);
@@ -627,6 +648,8 @@ test("startproject genera un proyecto que sirve la ruta de una app", async (t) =
     redirect: "manual",
   });
   assert.equal(anonymousPrivateRoute.status, 303);
+  const anonymousUsers = await fetch(`${baseUrl}/usuarios`, { redirect: "manual" });
+  assert.equal(anonymousUsers.status, 303);
 
   const response = await fetch(`${baseUrl}/saludo`);
   assert.equal(response.status, 200);
@@ -641,7 +664,7 @@ test("startproject genera un proyecto que sirve la ruta de una app", async (t) =
   const welcome = await fetch(`${baseUrl}/`);
   assert.equal(welcome.status, 200);
   const welcomeMarkup = await welcome.text();
-  assert.match(welcomeMarkup, /Framework v0\.3\.1/);
+  assert.match(welcomeMarkup, /Framework v0\.3\.2/);
   assert.match(welcomeMarkup, /--blue:#5390CA/);
   assert.match(welcomeMarkup, /\.hero\{display:grid;width:100%/);
   assert.match(welcomeMarkup, /\.content\{width:100%/);
@@ -665,6 +688,19 @@ test("startproject genera un proyecto que sirve la ruta de una app", async (t) =
   });
   assert.equal(privateAction.status, 200);
   assert.equal(await privateAction.text(), "Acción protegida");
+  const staffPermissionCheckLogin = await login(baseUrl, "editor", "staff-password-123");
+  const staffUsers = await fetch(`${baseUrl}/usuarios`, {
+    headers: { cookie: staffPermissionCheckLogin.cookies },
+  });
+  assert.equal(staffUsers.status, 403);
+  const readerLogin = await login(baseUrl, "reader", "reader-password-123");
+  const permittedUsers = await fetch(`${baseUrl}/usuarios`, {
+    headers: { cookie: readerLogin.cookies },
+  });
+  assert.equal(permittedUsers.status, 200);
+  const userList = await permittedUsers.text();
+  assert.match(userList, /<li>admin<\/li>/);
+  assert.match(userList, /<li>reader<\/li>/);
   const redirected = await fetch(`${baseUrl}/redirect-test`, { redirect: "manual" });
   assert.equal(redirected.status, 302);
   assert.equal(redirected.headers.get("location"), "/login");
