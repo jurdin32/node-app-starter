@@ -104,7 +104,7 @@ test("startproject genera un proyecto que sirve la ruta de una app", async (t) =
     encoding: "utf8",
   });
   assert.equal(migrate.status, 0, migrate.stderr);
-  const settings = JSON.parse(fs.readFileSync(path.join(projectPath, "settings.json"), "utf8"));
+  const settings = require(path.join(projectPath, "settings.js"));
   const database = createDatabase(settings.database, projectPath);
   const auth = new AuthService(database, settings);
   auth.registerModelPermissions(
@@ -150,7 +150,7 @@ test("startproject genera un proyecto que sirve la ruta de una app", async (t) =
   database.close();
   assert.deepEqual(
     settings.installedApps,
-    ["welcome", "saludo"],
+    ["saludo", "welcome"],
   );
 
   const { createServer } = require(path.join(projectPath, "src/server.js"));

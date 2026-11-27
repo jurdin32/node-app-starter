@@ -78,7 +78,7 @@ node manage.js runserver</code></pre>
           <div class="split">
             <pre><code>mi_proyecto/
 ├── manage.js
-├── settings.json
+├── settings.js
 ├── framework/       Runtime y ORM
 ├── apps/
 │   ├── welcome/     Landing inicial
@@ -89,7 +89,7 @@ node manage.js runserver</code></pre>
 ├── data/            SQLite local
 └── package.json</code></pre>
             <div class="cards" style="grid-template-columns:1fr">
-              <article class="card"><h3>settings.json</h3><p>Puerto, lista de apps, base de datos, admin y opciones de seguridad.</p></article>
+              <article class="card"><h3>settings.js</h3><p>Puerto, base de datos, admin y seguridad; las apps se detectan automáticamente.</p></article>
               <article class="card"><h3>apps/&lt;nombre&gt;</h3><p>Modelos, rutas y templates que pertenecen a una funcionalidad.</p></article>
               <article class="card"><h3>framework/</h3><p>Runtime copiado en cada proyecto para no depender de una descarga externa.</p></article>
             </div>
@@ -106,11 +106,36 @@ node manage.js runserver</code></pre>
             <tr><td><code>check</code></td><td>Comprueba que cada app registrada tenga rutas.</td></tr>
           </tbody></table></div>
           <div class="callout">El framework no crea cuentas públicas de forma automática. Arranca con un superusuario y crea usuarios normales o staff desde el panel.</div>
+          <h3>Configurar settings.js</h3>
+          <p>Los proyectos nuevos incluyen un módulo <code>settings.js</code> en la raíz. Edita sus valores directamente; al ser JavaScript, permite comentarios y variables de entorno:</p>
+          <pre><code>const fs = require("node:fs");
+const path = require("node:path");
+
+const appsDirectory = path.join(__dirname, "apps");
+const installedApps = fs.readdirSync(appsDirectory, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() &amp;&amp; /^[a-z][a-z0-9_]*$/.test(entry.name))
+  .map((entry) => entry.name)
+  .sort();
+
+module.exports = {
+  port: Number(process.env.PORT || 3000),
+  installedApps,
+  database: {
+    driver: "sqlite",
+    path: "data/application.sqlite",
+  },
+  admin: { enabled: true },
+  security: {
+    secureCookies: process.env.SECURE_COOKIES === "true",
+  },
+};</code></pre>
+          <p>Las apps válidas dentro de <code>apps/</code> se detectan automáticamente. <code>node manage.js startapp blog</code> crea la carpeta y, al siguiente comando o inicio del servidor, queda disponible sin tocar <code>settings.js</code>. Puedes usar variables del sistema como <code>PORT</code> para el puerto y <code>SECURE_COOKIES=true</code> si el sitio está detrás de HTTPS.</p>
+          <p>Los proyectos generados anteriormente con <code>settings.json</code> pueden seguir usándolo: el actualizador del runtime no cambia ni convierte la configuración para preservar los ajustes existentes.</p>
           <h3>Actualizar el runtime desde GitHub</h3>
           <p>Para poner al día un proyecto ya creado, ejecuta este comando desde su raíz (requiere internet):</p>
           <pre><code>npx --yes github:jurdin32/node-app-starter upgrade .</code></pre>
           <p>También puedes indicar la ruta del proyecto: <code>npx --yes github:jurdin32/node-app-starter upgrade ../mi_proyecto</code>. El CLI obtiene la versión actual de GitHub, copia los archivos del runtime a <code>framework/</code> y actualiza <code>framework.version</code> en el <code>package.json</code> del proyecto.</p>
-          <p>El actualizador no cambia <code>apps/</code>, <code>settings.json</code>, <code>manage.js</code>, dependencias ni la base de datos. Sobrescribe los archivos del runtime con el mismo nombre, pero deja los archivos adicionales; si modificaste <code>framework/</code>, haz un backup o commit y revisa tus cambios antes de ejecutar el comando. La actualización no migra automáticamente cambios de esquema de base de datos.</p>
+          <p>El actualizador no cambia <code>apps/</code>, <code>settings.js</code> (ni el <code>settings.json</code> de proyectos antiguos), <code>manage.js</code>, dependencias ni la base de datos. Sobrescribe los archivos del runtime con el mismo nombre, pero deja los archivos adicionales; si modificaste <code>framework/</code>, haz un backup o commit y revisa tus cambios antes de ejecutar el comando. La actualización no migra automáticamente cambios de esquema de base de datos.</p>
         </section>
         <section id="apps">
           <div class="section-top"><span class="section-num">04</span><h2>Rutas: request, handler y respuesta</h2></div>
@@ -173,7 +198,7 @@ Post.configure({
   },
 });
 module.exports = { Author, Post };</code></pre>
-          <p>Los modelos exportados desde <code>models.js</code> se cargan automáticamente si la app aparece en <code>settings.json</code>. La app creada con <code>startapp</code> ya se agrega a esa lista.</p>
+          <p>Los modelos exportados desde <code>models.js</code> se cargan automáticamente para las carpetas de apps válidas. <code>settings.js</code> calcula la lista al iniciar; por eso una app creada con <code>startapp</code> queda registrada automáticamente sin modificar el archivo.</p>
           <h3>Crear, consultar, actualizar y borrar</h3>
           <pre><code>const author = Author.create({ name: "Ada Lovelace" });
 const post = Post.create({
@@ -214,7 +239,7 @@ module.exports = [{
           <div class="callout">Después de añadir o cambiar campos, ejecuta <code>node manage.js migrate</code>. Actualmente <code>migrate</code> crea tablas faltantes; no altera tablas existentes para añadir, eliminar o modificar columnas. Para cambios de esquema existentes, planifica una migración de datos/esquema antes de desplegar.</div>
           <p class="muted">El driver listo para usar es SQLite vía <code>node:sqlite</code>. PostgreSQL y MySQL no tienen adapters listos para usar; consulta la sección de PostgreSQL para conocer el punto de extensión y sus limitaciones actuales.</p>
           <h3 id="postgresql">Conectar otros motores: PostgreSQL, MySQL y MongoDB</h3>
-          <div class="callout warning"><strong>Importante:</strong> este framework todavía no incluye un adapter PostgreSQL listo para usar. Cambiar <code>driver</code> en <code>settings.json</code> o instalar el paquete <code>pg</code> no basta para conectar la aplicación; el ORM, la autenticación y las migraciones actuales usan llamadas síncronas y SQL específico de SQLite.</div>
+          <div class="callout warning"><strong>Importante:</strong> este framework todavía no incluye un adapter PostgreSQL listo para usar. Cambiar <code>driver</code> en <code>settings.js</code> o instalar el paquete <code>pg</code> no basta para conectar la aplicación; el ORM, la autenticación y las migraciones actuales usan llamadas síncronas y SQL específico de SQLite.</div>
           <h3>Paquetes cliente por motor</h3>
           <div class="table-wrap"><table><thead><tr><th>Motor</th><th>Paquete npm</th><th>Instalación desde la raíz del proyecto generado</th><th>Soporte en este framework</th></tr></thead><tbody>
             <tr><td>SQLite</td><td><code>node:sqlite</code> (incluido en Node.js)</td><td>No requiere instalación</td><td>Compatible y listo para usar</td></tr>
@@ -223,13 +248,11 @@ module.exports = [{
             <tr><td>MongoDB</td><td><code>mongodb</code></td><td><code>npm install mongodb</code></td><td>El cliente se puede instalar, pero el ORM SQL actual no es compatible</td></tr>
           </tbody></table></div>
           <p>Instala solo el cliente del motor que vas a integrar. Ejecuta el comando dentro del proyecto generado para guardarlo en sus dependencias. La instalación agrega la biblioteca cliente, no la conexión del framework: debes implementar o incorporar una integración y probar su compatibilidad con todo el runtime.</p>
-          <p>El runtime permite cargar un adapter local para un driver externo. Cuando ya tienes un adapter compatible, la configuración tiene esta forma:</p>
-          <pre><code>{
-  "database": {
-    "driver": "postgres",
-    "adapter": "./adapters/postgres.js"
-  }
-}</code></pre>
+          <p>El runtime permite cargar un adapter local para un driver externo. Cuando ya tienes un adapter compatible, reemplaza solamente la propiedad <code>database</code> dentro del objeto exportado por <code>settings.js</code>:</p>
+          <pre><code>database: {
+  driver: "postgres",
+  adapter: "./adapters/postgres.js",
+},</code></pre>
           <p>La ruta de <code>adapter</code> se resuelve desde la raíz del proyecto. El módulo debe exportar <code>createDatabase(config, rootDir)</code> y devolver un objeto que implemente <code>all(sql, ...params)</code>, <code>get(sql, ...params)</code>, <code>run(sql, ...params)</code>, <code>exec(sql)</code>, <code>transaction(callback)</code> y <code>close()</code>. El runtime llama esas operaciones de forma síncrona. No se incluye un archivo <code>adapters/postgres.js</code> ni <code>adapters/mysql.js</code>: tienen que existir y ser compatibles antes de usar esa configuración.</p>
           <p>Para una integración relacional real, el adapter y el framework deben resolver además las diferencias de dialecto: PostgreSQL usa parámetros como <code>$1</code> en lugar de <code>?</code>; el framework contiene SQL y definiciones de esquema de SQLite, por ejemplo <code>INSERT OR IGNORE</code>, <code>PRAGMA</code> y <code>AUTOINCREMENT</code>. Los clientes habituales <code>pg</code> y <code>mysql2</code> exponen operaciones asíncronas, así que no cumplen por sí solos el contrato síncrono que actualmente esperan el ORM, el login, el admin y <code>manage.js</code>.</p>
           <div class="callout warning"><strong>MongoDB requiere una integración distinta:</strong> el paquete oficial es <code>mongodb</code> y se instala con <code>npm install mongodb</code>, pero MongoDB es una base documental, no SQL. No puede conectarse implementando solo el adapter SQL descrito arriba: el ORM actual, las claves foráneas, las migraciones, la autenticación y el admin esperan tablas y consultas SQL. Para usar MongoDB habría que desarrollar una capa de persistencia documental y adaptar esas partes del framework; actualmente no está soportado.</div>

@@ -25,6 +25,10 @@ Para comprobar la versión sin clonar el repositorio:
 npx --yes github:jurdin32/node-app-starter --version
 ```
 
+## Configuración del proyecto
+
+Cada proyecto nuevo incluye un módulo `settings.js` en la raíz. Ahí puedes configurar el puerto, la base de datos, el admin y las opciones de seguridad con JavaScript y variables de entorno. Las apps dentro de `apps/` se detectan automáticamente. La guía incluye un ejemplo completo en [Configuración](./docs/index.html#manager).
+
 ## Actualizar un proyecto existente
 
 Desde la raíz de un proyecto generado, ejecuta:
@@ -33,7 +37,7 @@ Desde la raíz de un proyecto generado, ejecuta:
 npx --yes github:jurdin32/node-app-starter upgrade .
 ```
 
-El comando descarga la versión actual desde GitHub, actualiza los archivos de `framework/` y el campo `framework.version` del `package.json` del proyecto. No modifica `apps/`, `settings.json`, `manage.js` ni la base de datos. Haz un backup o commit antes de actualizar: los archivos del runtime que tengan el mismo nombre serán reemplazados, por lo que las personalizaciones dentro de `framework/` se perderán.
+El comando descarga la versión actual desde GitHub, actualiza los archivos de `framework/` y el campo `framework.version` del `package.json` del proyecto. No modifica `apps/`, `settings.js` (ni el `settings.json` de proyectos antiguos), `manage.js` ni la base de datos. Haz un backup o commit antes de actualizar: los archivos del runtime que tengan el mismo nombre serán reemplazados, por lo que las personalizaciones dentro de `framework/` se perderán.
 
 ## Funcionalidades
 
