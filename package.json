@@ -1,6 +1,6 @@
 {
   "name": "node-app-starter",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "private": true,
   "description": "Framework nativo y modular para crear aplicaciones Node.js",
   "bin": {

@@ -504,6 +504,60 @@ async function login(baseUrl, username, password) {
   return { response: result, cookies: cookiesFrom(result) };
 }
 
+test("AuthService agrega nombres opcionales y conserva usuarios existentes", (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "node-app-starter-user-names-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const database = createDatabase(
+    { driver: "sqlite", path: "data/users.sqlite" },
+    directory,
+  );
+  t.after(() => database.close());
+  database.exec(`
+    CREATE TABLE _framework_users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT NOT NULL UNIQUE,
+      email TEXT NOT NULL DEFAULT '',
+      password_hash TEXT NOT NULL,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      is_staff INTEGER NOT NULL DEFAULT 0,
+      is_superuser INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+  `);
+  database.run(
+    `INSERT INTO _framework_users
+      (username, email, password_hash, is_active, is_staff, is_superuser, created_at)
+     VALUES (?, ?, ?, 1, 0, 0, ?)`,
+    "existing",
+    "",
+    "legacy-password-hash",
+    new Date().toISOString(),
+  );
+
+  const auth = new AuthService(database);
+  const existingUser = auth.getUserById(1);
+  assert.equal(existingUser.first_name, "");
+  assert.equal(existingUser.last_name, "");
+  const namedUser = auth.createUser({
+    username: "named",
+    password: "a-valid-password",
+    first_name: "Ada",
+    last_name: "Lovelace",
+  });
+  assert.equal(namedUser.first_name, "Ada");
+  assert.equal(namedUser.last_name, "Lovelace");
+  assert.equal(namedUser.email, "");
+  assert.equal(Object.hasOwn(namedUser, "password_hash"), false);
+  assert.throws(
+    () => auth.createUser({
+      username: "invalidname",
+      password: "a-valid-password",
+      first_name: "x".repeat(151),
+    }),
+    /first_name.*150/,
+  );
+});
+
 test("startproject genera un proyecto que sirve la ruta de una app", async (t) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "node-app-starter-"));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
@@ -555,12 +609,19 @@ test("startproject genera un proyecto que sirve la ruta de una app", async (t) =
   const superuser = auth.createSuperuser({
     username: "admin",
     password: "correct-horse-battery",
+    first_name: "Ada",
+    last_name: "Lovelace",
+    email: "ada@example.com",
   });
+  assert.equal(superuser.first_name, "Ada");
+  assert.equal(superuser.last_name, "Lovelace");
   const shortSuperuser = auth.createSuperuser({
     username: "short",
     password: "abc",
   });
   assert.equal(shortSuperuser.username, "short");
+  assert.equal(shortSuperuser.first_name, "");
+  assert.equal(shortSuperuser.last_name, "");
   assert.throws(
     () => auth.createSuperuser({ username: "too-short", password: "ab" }),
     /entre 3 y 1024/,
@@ -577,6 +638,8 @@ test("startproject genera un proyecto que sirve la ruta de una app", async (t) =
   const regular = auth.createUser({
     username: "reader",
     password: "reader-password-123",
+    first_name: "Grace",
+    last_name: "Hopper",
   });
   const groupId = auth.createGroup("Editores");
   const viewPermission = auth.listPermissions().find(
@@ -632,7 +695,7 @@ test("startproject genera un proyecto que sirve la ruta de una app", async (t) =
   fs.writeFileSync(projectRoutesPath, projectRoutes);
   fs.writeFileSync(
     path.join(projectPath, "apps/saludo/templates/users.html"),
-    "<ul>{% for user in users %}<li>{{ user.username }}</li>{% endfor %}</ul>\n",
+    "<ul>{% for user in users %}<li>{{ user.username }}|{{ user.first_name }}|{{ user.last_name }}</li>{% endfor %}</ul>\n",
   );
 
   const { createServer } = require(path.join(projectPath, "src/server.js"));
@@ -664,7 +727,7 @@ test("startproject genera un proyecto que sirve la ruta de una app", async (t) =
   const welcome = await fetch(`${baseUrl}/`);
   assert.equal(welcome.status, 200);
   const welcomeMarkup = await welcome.text();
-  assert.match(welcomeMarkup, /Framework v0\.3\.2/);
+  assert.match(welcomeMarkup, /Framework v0\.3\.3/);
   assert.match(welcomeMarkup, /--blue:#5390CA/);
   assert.match(welcomeMarkup, /\.hero\{display:grid;width:100%/);
   assert.match(welcomeMarkup, /\.content\{width:100%/);
@@ -699,8 +762,8 @@ test("startproject genera un proyecto que sirve la ruta de una app", async (t) =
   });
   assert.equal(permittedUsers.status, 200);
   const userList = await permittedUsers.text();
-  assert.match(userList, /<li>admin<\/li>/);
-  assert.match(userList, /<li>reader<\/li>/);
+  assert.match(userList, /<li>admin\|Ada\|Lovelace<\/li>/);
+  assert.match(userList, /<li>reader\|Grace\|Hopper<\/li>/);
   const redirected = await fetch(`${baseUrl}/redirect-test`, { redirect: "manual" });
   assert.equal(redirected.status, 302);
   assert.equal(redirected.headers.get("location"), "/login");
@@ -758,6 +821,38 @@ test("startproject genera un proyecto que sirve la ruta de una app", async (t) =
     headers: { cookie: adminLogin.cookies },
   });
   assert.equal(usersPage.status, 200);
+  const userFormPage = await fetch(`${baseUrl}/admin/users/new`, {
+    headers: { cookie: adminLogin.cookies },
+  });
+  const userFormMarkup = await userFormPage.text();
+  assert.match(userFormMarkup, /name="first_name" maxlength="150"/);
+  assert.match(userFormMarkup, /name="last_name" maxlength="150"/);
+  assert.match(userFormMarkup, /name="email" type="email"/);
+  const createdUser = await fetch(`${baseUrl}/admin/users/new`, {
+    method: "POST",
+    redirect: "manual",
+    headers: {
+      cookie: adminLogin.cookies,
+      "content-type": "application/x-www-form-urlencoded",
+    },
+    body: new URLSearchParams({
+      _csrf: adminCsrf,
+      username: "formuser",
+      password: "form-password-123",
+      first_name: "Alan",
+      last_name: "Turing",
+      email: "",
+    }),
+  });
+  assert.equal(createdUser.status, 303);
+  const storedUser = server.database.get(
+    "SELECT first_name, last_name, email FROM _framework_users WHERE username = ?",
+    "formuser",
+  );
+  assert.deepEqual(
+    { ...storedUser },
+    { first_name: "Alan", last_name: "Turing", email: "" },
+  );
   const groupsPage = await fetch(`${baseUrl}/admin/groups`, {
     headers: { cookie: adminLogin.cookies },
   });
