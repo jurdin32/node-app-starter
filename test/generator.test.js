@@ -77,6 +77,54 @@ test("upgrade actualiza el runtime y conserva archivos de la aplicación", (t) =
   );
 });
 
+test("upgrade simplifica el scaffold de vistas antiguo sin modificar vistas existentes", (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "node-app-starter-views-upgrade-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const projectPath = startProject("legacyviews", directory);
+  const managePath = path.join(projectPath, "manage.js");
+  let manageSource = fs.readFileSync(managePath, "utf8");
+  const currentScaffold =
+    /  fs\.writeFileSync\(path\.join\(appDirectory, "views\.js"\), `const \{ render, HttpResponse \}[\s\S]*?\n`\);/;
+  assert.match(manageSource, currentScaffold);
+
+  const oldScaffold = [
+    '  fs.writeFileSync(path.join(appDirectory, "views.js"), `module.exports = {',
+    "  index(_request, response, { render }) {",
+    '    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });',
+    '    response.end(render("index.html", { appName: "${name}" }));',
+    "  },",
+    "  private(_request, response, { currentUser, render }) {",
+    '    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });',
+    '    response.end(render("index.html", { appName: currentUser.username }));',
+    "  },",
+    "  privateAction(_request, response) {",
+    '    response.writeHead(200, { "content-type": "text/plain; charset=utf-8" });',
+    '    response.end("Acción protegida");',
+    "  },",
+    "};",
+    "`);",
+  ].join("\n");
+  manageSource = manageSource.replace(currentScaffold, oldScaffold);
+  fs.writeFileSync(managePath, manageSource);
+  const existingViewPath = path.join(projectPath, "apps/welcome/views.js");
+  fs.writeFileSync(existingViewPath, "module.exports = { custom: true };\n");
+
+  upgradeProject(projectPath);
+
+  const upgradedManager = fs.readFileSync(managePath, "utf8");
+  assert.ok(upgradedManager.includes('require("../../framework/views")'));
+  assert.equal(fs.readFileSync(existingViewPath, "utf8"), "module.exports = { custom: true };\n");
+  const createApp = spawnSync(process.execPath, ["manage.js", "startapp", "nueva"], {
+    cwd: projectPath,
+    encoding: "utf8",
+  });
+  assert.equal(createApp.status, 0, createApp.stderr);
+  const newViews = fs.readFileSync(path.join(projectPath, "apps/nueva/views.js"), "utf8");
+  assert.match(newViews, /index\(request\)/);
+  assert.match(newViews, /render\(request, "index\.html"/);
+  assert.doesNotMatch(newViews, /response\.writeHead/);
+});
+
 test("upgrade migra la configuración y conserva rutas existentes", async (t) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "node-app-starter-migrate-"));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
@@ -488,6 +536,25 @@ test("startproject genera un proyecto que sirve la ruta de una app", async (t) =
     ["saludo", "welcome"],
   );
 
+  const projectRoutesPath = path.join(projectPath, "sitio", "routes.js");
+  let projectRoutes = fs.readFileSync(projectRoutesPath, "utf8");
+  projectRoutes = projectRoutes.replace(
+    "const appViews = new Map([",
+    'const { redirect } = require("../framework/views");\n\nconst appViews = new Map([',
+  );
+  projectRoutes = projectRoutes.replace(
+    "  // APP_ROUTES",
+    `  {
+    method: "GET",
+    path: "/redirect-test",
+    handler() {
+      return redirect("/login");
+    },
+  },
+  // APP_ROUTES`,
+  );
+  fs.writeFileSync(projectRoutesPath, projectRoutes);
+
   const { createServer } = require(path.join(projectPath, "src/server.js"));
   const server = createServer(settings);
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -515,7 +582,7 @@ test("startproject genera un proyecto que sirve la ruta de una app", async (t) =
   const welcome = await fetch(`${baseUrl}/`);
   assert.equal(welcome.status, 200);
   const welcomeMarkup = await welcome.text();
-  assert.match(welcomeMarkup, /Framework v0\.3\.0/);
+  assert.match(welcomeMarkup, /Framework v0\.3\.1/);
   assert.match(welcomeMarkup, /--blue:#5390CA/);
   assert.match(welcomeMarkup, /\.hero\{display:grid;width:100%/);
   assert.match(welcomeMarkup, /\.content\{width:100%/);
@@ -525,6 +592,23 @@ test("startproject genera un proyecto que sirve la ruta de una app", async (t) =
   const adminLogin = await login(baseUrl, "admin", "correct-horse-battery");
   assert.equal(adminLogin.response.status, 303);
   assert.equal(adminLogin.response.headers.get("location"), "/admin");
+  const privatePage = await fetch(`${baseUrl}/saludo/private`, {
+    headers: { cookie: adminLogin.cookies },
+  });
+  assert.equal(privatePage.status, 200);
+  assert.match(await privatePage.text(), /App admin/);
+  const privateAction = await fetch(`${baseUrl}/saludo/private`, {
+    method: "POST",
+    headers: {
+      cookie: adminLogin.cookies,
+      "x-csrf-token": cookieValue(adminLogin.cookies, "nodeapp_csrf"),
+    },
+  });
+  assert.equal(privateAction.status, 200);
+  assert.equal(await privateAction.text(), "Acción protegida");
+  const redirected = await fetch(`${baseUrl}/redirect-test`, { redirect: "manual" });
+  assert.equal(redirected.status, 302);
+  assert.equal(redirected.headers.get("location"), "/login");
   const admin = await fetch(`${baseUrl}/admin`, {
     headers: { cookie: adminLogin.cookies },
   });

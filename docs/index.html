@@ -38,7 +38,7 @@
   </head>
   <body>
     <header class="top">
-      <a class="brand" href="#inicio"><span class="mark" aria-hidden="true">N</span>Node App Starter <span class="muted">0.3.0</span></a>
+      <a class="brand" href="#inicio"><span class="mark" aria-hidden="true">N</span>Node App Starter <span class="muted">0.3.1</span></a>
       <nav aria-label="Enlaces principales"><a href="#primeros-pasos">Empezar</a><a href="#datos">Datos</a><a href="#acceso">Login y permisos</a><a href="#admin">Admin</a></nav>
     </header>
     <header class="hero" id="inicio">
@@ -46,7 +46,7 @@
         <p class="eyebrow">Guía para construir aplicaciones</p>
         <h1>De una estructura inicial a una app protegida.</h1>
         <p class="lead">Crea un proyecto, instala aplicaciones, define modelos y templates, y administra los datos con usuarios y permisos. El runtime usa Node.js y SQLite nativos.</p>
-        <div class="pills"><span class="pill">v0.3.0</span><span class="pill">Node.js 22.13+</span><span class="pill">Sin dependencias para el núcleo</span><span class="pill">SQLite integrado</span></div>
+        <div class="pills"><span class="pill">v0.3.1</span><span class="pill">Node.js 22.13+</span><span class="pill">Sin dependencias para el núcleo</span><span class="pill">SQLite integrado</span></div>
       </div>
     </header>
     <div class="doc-layout">
@@ -140,11 +140,11 @@ module.exports = {
           <p>Para poner al día un proyecto ya creado, ejecuta este comando desde su raíz (requiere internet):</p>
           <pre><code>npx --yes github:jurdin32/node-app-starter upgrade .</code></pre>
           <p>También puedes indicar la ruta del proyecto: <code>npx --yes github:jurdin32/node-app-starter upgrade ../mi_proyecto</code>. El CLI obtiene la versión actual de GitHub, actualiza <code>framework/</code> y <code>framework.version</code>, y migra la configuración antigua a <code>mi_proyecto/</code>.</p>
-          <p>La migración mueve la configuración activa <code>settings.js</code> o convierte <code>settings.json</code> a <code>mi_proyecto/settings.js</code>, conserva una ruta de compatibilidad en la raíz y crea <code>mi_proyecto/routes.js</code> con las rutas actuales de las apps. Las rutas antiguas se importan desde sus archivos existentes y no se borran; las apps nuevas usan el registro central. Crea <code>static/css/style.css</code> en las apps antiguas si falta y habilita reinicio automático en sus gestores generados compatibles. No modifica dependencias ni la base de datos. Los JSON antiguos se conservan como <code>settings.legacy.json</code>. Haz backup o commit antes de actualizar: se reemplazan archivos del runtime. Tampoco migra automáticamente cambios de esquema de base de datos.</p>
+          <p>La migración mueve la configuración activa <code>settings.js</code> o convierte <code>settings.json</code> a <code>mi_proyecto/settings.js</code>, conserva una ruta de compatibilidad en la raíz y crea <code>mi_proyecto/routes.js</code> con las rutas actuales de las apps. Las rutas antiguas se importan desde sus archivos existentes y no se borran; las apps nuevas usan el registro central. Crea <code>static/css/style.css</code> en las apps antiguas si falta, habilita reinicio automático y actualiza el scaffold de vistas de gestores generados compatibles. No reemplaza las vistas de tus apps. No modifica dependencias ni la base de datos. Los JSON antiguos se conservan como <code>settings.legacy.json</code>. Haz backup o commit antes de actualizar: se reemplazan archivos del runtime. Tampoco migra automáticamente cambios de esquema de base de datos.</p>
         </section>
         <section id="apps">
           <div class="section-top"><span class="section-num">04</span><h2>Rutas: request, handler y respuesta</h2></div>
-          <p>Las rutas globales viven en <code>mi_proyecto/routes.js</code>, no dentro de cada app. Ahí importas vistas de las apps y asignas una URL y un método a cada handler, siguiendo el patrón <code>urls.py</code> de Django. La propiedad <code>app</code> indica de qué app cargar la template. Cada vista recibe <code>request</code>, <code>response</code> y el contexto con modelos, base de datos, usuario y renderizador. Conserva los marcadores <code>// APP_VIEWS</code> y <code>// APP_ROUTES</code> para que <code>startapp</code> pueda añadir las apps nuevas automáticamente.</p>
+          <p>Las rutas globales viven en <code>mi_proyecto/routes.js</code>, no dentro de cada app. Ahí importas vistas de las apps y asignas una URL y un método a cada handler, siguiendo el patrón <code>urls.py</code> de Django. La propiedad <code>app</code> indica de qué app cargar la template. Las vistas nuevas reciben solo <code>request</code> y devuelven una respuesta; usa <code>request.user</code> para el usuario autenticado y los helpers <code>render</code>, <code>redirect</code> y <code>HttpResponse</code>. Las vistas antiguas con <code>(request, response, context)</code> siguen funcionando. Conserva los marcadores <code>// APP_VIEWS</code> y <code>// APP_ROUTES</code> para que <code>startapp</code> pueda añadir las apps nuevas automáticamente.</p>
           <pre><code>const appViews = new Map([
   ["blog", require("../apps/blog/views")],
   // startapp añade aquí las vistas
@@ -157,6 +157,23 @@ module.exports = [{
   app: "blog",
   handler: appViews.get("blog").list,
 }];</code></pre>
+          <p>Para crear una vista nueva, importa los helpers y recibe solo <code>request</code>, como en Django. La vista devuelve el resultado; ya no necesita escribir manualmente headers ni llamar a <code>response.end()</code>:</p>
+          <pre><code>const { render, redirect, HttpResponse } =
+  require("../../framework/views");
+
+function index(request) {
+  return render(request, "index.html", {
+    username: request.user?.username || "visitante",
+  });
+}
+
+function loginRequired(request) {
+  if (!request.user) return redirect("/login");
+  return new HttpResponse("Sesión activa", {
+    contentType: "text/plain; charset=utf-8",
+  });
+}</code></pre>
+          <p><code>render(request, plantilla, contexto, opciones)</code> devuelve HTML con estado 200 por defecto; <code>redirect(url)</code> devuelve un redirect 302, como Django; <code>new HttpResponse(texto, { status })</code> permite responder texto o definir otro estado. La vista también puede ser <code>async</code>. En <code>request</code> están disponibles <code>user</code>, <code>auth</code>, <code>models</code>, <code>session</code>, <code>settings</code> y <code>csrfToken</code>.</p>
           <p>Las rutas coinciden por método y pathname exactos. Puedes marcar una ruta como <code>loginRequired: true</code> o exigir roles/permisos; consulta la sección de acceso. La bienvenida enlaza las rutas GET públicas; usa <code>name</code> para el texto y <code>hideFromWelcome: true</code> para ocultar enlaces.</p>
           <h3>Cambiar la página principal</h3>
           <p>En proyectos nuevos, la ruta <code>/</code> inicial muestra la bienvenida generada: reemplaza ese objeto en <code>mi_proyecto/routes.js</code>. En proyectos migrados, añade el siguiente objeto bajo <code>// APP_ROUTES</code>, antes del bloque de rutas heredadas. No dejes dos rutas <code>/</code> en el mismo bloque: se atiende la primera coincidencia.</p>
@@ -188,16 +205,14 @@ Task.configure({
 module.exports = { Task };</code></pre>
           <p>Crea <code>apps/tareas/views.js</code>. La vista obtiene los registros y entrega los datos a la plantilla:</p>
           <pre><code>const { Task } = require("./models");
+const { render } = require("../../framework/views");
 
-function list(_request, response, { render }) {
+function list(request) {
   const tasks = Task.all();
-  response.writeHead(200, {
-    "content-type": "text/html; charset=utf-8",
-  });
-  response.end(render("index.html", {
+  return render(request, "index.html", {
     title: "Mis tareas",
     tasks,
-  }));
+  });
 }
 
 module.exports = { list };</code></pre>
@@ -280,18 +295,14 @@ Post.delete(post.id);</code></pre>
           <p><code>create()</code> devuelve la fila creada; <code>all()</code> admite paginación (por defecto hasta 100 filas); <code>filter()</code> combina igualdad de campos con AND; <code>findById()</code> devuelve la fila o <code>null</code>; <code>update()</code> devuelve la fila actualizada; <code>delete()</code> devuelve <code>true</code> si borró una fila. Los campos boolean, JSON y dateTime se convierten entre SQLite y valores JavaScript.</p>
           <p>Para consultar desde una vista, importa el modelo en <code>views.js</code> y pásale los resultados a una template:</p>
           <pre><code>const { Post } = require("./models");
+const { render } = require("../../framework/views");
 
-module.exports = [{
-  method: "GET",
-  path: "/blog",
-  handler(_request, response, { render }) {
-    const posts = Post.filter({ published: true });
-    response.writeHead(200, {
-      "content-type": "text/html; charset=utf-8",
-    });
-    response.end(render("index.html", { title: "Blog", posts }));
-  },
-}];</code></pre>
+function list(request) {
+  const posts = Post.filter({ published: true });
+  return render(request, "index.html", { title: "Blog", posts });
+}
+
+module.exports = { list };</code></pre>
           <p>En <code>apps/blog/templates/index.html</code>:</p>
           <pre><code>&lt;h1&gt;{{ title }}&lt;/h1&gt;
 {% for post in posts %}
@@ -405,7 +416,7 @@ main().catch((error) =&gt; {
 {% for post in posts %}
   &lt;article&gt;{{ post.title }}&lt;/article&gt;
 {% endfor %}</code></pre>
-            <div><p>Guarda el archivo en <code>apps/blog/templates/index.html</code>. En la ruta llama:</p><pre><code>render("index.html", {
+            <div><p>Guarda el archivo en <code>apps/blog/templates/index.html</code>. Desde la vista pásale el contexto:</p><pre><code>return render(request, "index.html", {
   title: "Novedades",
   author: { name: "Ada" },
   posts: [{ title: "Hola Node" }],
@@ -428,26 +439,24 @@ main().catch((error) =&gt; {
           <pre><code>{
   method: "GET",
   path: "/cuenta",
+  app: "cuenta",
   loginRequired: true,
   roles: ["staff"],
   permission: "blog.post.view",
-  handler(request, response, { currentUser }) {
-    // Respuesta para el usuario autenticado y autorizado
-  },
+  handler: appViews.get("cuenta").index,
 }</code></pre>
           <p class="muted">Superusuario omite el chequeo de permisos. Un staff obtiene permisos por asignación individual o por grupo, por ejemplo <code>blog.post.view</code>, <code>blog.post.add</code>, <code>blog.post.change</code> y <code>blog.post.delete</code>. Para métodos de escritura añade <code>csrfProtected: true</code> y envía el token de sesión en el header <code>x-csrf-token</code>.</p>
           <h3>Listar usuarios y mostrarlos en una template</h3>
           <p>En una vista autorizada, usa <code>auth.listUsers()</code>. Devuelve los datos públicos (id, nombre, email y roles/estado), nunca los hashes de contraseña. Limita la lista a staff o superusuarios:</p>
-          <pre><code>function listUsers(_request, response, { auth, render }) {
-  const users = auth.listUsers().map(({ username, email, role }) =&gt; ({
+          <pre><code>const { render } = require("../../framework/views");
+
+function listUsers(request) {
+  const users = request.auth.listUsers().map(({ username, email, role }) =&gt; ({
     username,
     email,
     role,
   }));
-  response.writeHead(200, {
-    "content-type": "text/html; charset=utf-8",
-  });
-  response.end(render("users.html", { users }));
+  return render(request, "users.html", { users });
 }
 
 module.exports = { listUsers };</code></pre>
@@ -501,23 +510,22 @@ UserProfile.create({
   userId: user.id,
   bio: "Matemática y escritora",
 });</code></pre>
-          <p>En una ruta protegida, consulta ese perfil con <code>currentUser.id</code>. El objeto <code>auth</code> y tus modelos también están disponibles en el contexto:</p>
+          <p>En una ruta protegida, consulta ese perfil con <code>request.user.id</code>. El objeto <code>auth</code> y tus modelos están disponibles en la solicitud:</p>
           <pre><code>const { UserProfile } = require("./models");
+const { render } = require("../../framework/views");
 
 module.exports = [{
   method: "GET",
   path: "/mi-perfil",
   loginRequired: true,
-  handler(_request, response, { currentUser, render }) {
+  app: "cuenta",
+  handler(request) {
     const profile =
-      UserProfile.filter({ userId: currentUser.id })[0];
-    response.writeHead(200, {
-      "content-type": "text/html; charset=utf-8",
-    });
-    response.end(render("profile.html", {
-      username: currentUser.username,
+      UserProfile.filter({ userId: request.user.id })[0];
+    return render(request, "profile.html", {
+      username: request.user.username,
       bio: profile?.bio || "Aún no has completado tu perfil.",
-    }));
+    });
   },
 }];</code></pre>
           <p>El flujo de creación pública de cuentas no viene habilitado por defecto. Las cuentas se crean desde el admin o desde una ruta de registro que tú implementes; cuando esa lógica cree una cuenta con <code>auth.createUser()</code>, crea también su perfil con <code>UserProfile.create()</code>. No pases datos de formulario sin validar.</p>
@@ -539,6 +547,6 @@ module.exports = [{
         </section>
       </main>
     </div>
-    <footer>Node App Starter 0.3.0 · Documentación estática · Estilos y contenido incluidos localmente.</footer>
+    <footer>Node App Starter 0.3.1 · Documentación estática · Estilos y contenido incluidos localmente.</footer>
   </body>
 </html>
