@@ -4,7 +4,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const test = require("node:test");
-const { FRAMEWORK_VERSION, startProject } = require("../lib/generator");
+const { FRAMEWORK_VERSION, startProject, upgradeProject } = require("../lib/generator");
 const { AuthService } = require("../lib/runtime/auth");
 const { createDatabase } = require("../lib/runtime/database");
 const { loadModels } = require("../lib/runtime/orm");
@@ -64,6 +64,184 @@ test("upgrade actualiza el runtime y conserva archivos de la aplicación", (t) =
   );
 });
 
+test("upgrade migra la configuración y conserva rutas existentes", async (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "node-app-starter-migrate-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const projectPath = startProject("legacy", directory);
+  const projectConfigDir = path.join(projectPath, "legacy");
+  fs.rmSync(projectConfigDir, { recursive: true, force: true });
+
+  const settingsPath = path.join(projectPath, "settings.js");
+  const legacySettings = `const fs = require("node:fs");
+const path = require("node:path");
+const appsDirectory = path.join(__dirname, "apps");
+const installedApps = fs.readdirSync(appsDirectory, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name);
+module.exports = {
+  port: 3000,
+  installedApps,
+  database: { driver: "sqlite", path: "data/application.sqlite" },
+  admin: { enabled: true },
+  security: { secureCookies: false },
+};
+`;
+  fs.writeFileSync(settingsPath, legacySettings);
+  fs.writeFileSync(
+    path.join(projectPath, "manage.js"),
+    fs.readFileSync(path.join(projectPath, "manage.js"), "utf8")
+      .replace('require("./legacy/settings")', 'require("./settings")'),
+  );
+  fs.mkdirSync(path.join(projectPath, "apps/welcome"), { recursive: true });
+  fs.writeFileSync(
+    path.join(projectPath, "apps/welcome/routes.js"),
+    `module.exports = [{
+  method: "GET",
+  path: "/",
+  handler(_request, response) {
+    response.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
+    response.end("Legacy welcome");
+  },
+}];\n`,
+  );
+  fs.mkdirSync(path.join(projectPath, "apps/blog/templates"), { recursive: true });
+  fs.writeFileSync(
+    path.join(projectPath, "apps/blog/views.js"),
+    `module.exports = {
+  index(_request, response, { render }) {
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    response.end(render("index.html", { title: "Blog home" }));
+  },
+};\n`,
+  );
+  fs.writeFileSync(
+    path.join(projectPath, "apps/blog/templates/index.html"),
+    "<h1>{{ title }}</h1>\n",
+  );
+  fs.writeFileSync(
+    path.join(projectPath, "apps/blog/routes.js"),
+    `const views = require("./views");
+module.exports = [{
+  method: "GET",
+  path: "/blog",
+  handler: views.index,
+}];\n`,
+  );
+  fs.writeFileSync(path.join(projectPath, "data-marker"), "keep");
+
+  upgradeProject(projectPath);
+
+  const migratedSettingsPath = path.join(projectConfigDir, "settings.js");
+  const migratedRoutesPath = path.join(projectConfigDir, "routes.js");
+  assert.ok(fs.existsSync(migratedSettingsPath));
+  assert.ok(fs.existsSync(migratedRoutesPath));
+  assert.equal(
+    fs.readFileSync(settingsPath, "utf8"),
+    'module.exports = require("./legacy/settings");\n',
+  );
+  assert.equal(fs.readFileSync(path.join(projectPath, "data-marker"), "utf8"), "keep");
+  assert.match(fs.readFileSync(migratedRoutesPath, "utf8"), /apps\/blog\/routes/);
+  assert.equal(
+    fs.readFileSync(path.join(projectPath, "apps/blog/routes.js"), "utf8").includes("path: \"/blog\""),
+    true,
+  );
+
+  const managedCheck = spawnSync(process.execPath, ["manage.js", "check"], {
+    cwd: projectPath,
+    encoding: "utf8",
+  });
+  assert.equal(managedCheck.status, 0, managedCheck.stderr);
+
+  let routesSource = fs.readFileSync(migratedRoutesPath, "utf8");
+  routesSource = routesSource.replace(
+    "  // APP_ROUTES",
+    `  {
+    method: "GET",
+    path: "/",
+    app: "blog",
+    handler: appViews.get("blog").index,
+  },
+  // APP_ROUTES`,
+  );
+  fs.writeFileSync(migratedRoutesPath, routesSource);
+  const settings = require(migratedSettingsPath);
+  const { createServer } = require("../lib/runtime/server");
+  const server = createServer(settings, projectPath);
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/`);
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /Blog home/);
+});
+
+test("upgrade convierte settings.json y conserva una copia histórica", (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "node-app-starter-settings-json-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const projectPath = startProject("legacyjson", directory);
+  const projectConfigDir = path.join(projectPath, "legacyjson");
+  fs.rmSync(projectConfigDir, { recursive: true, force: true });
+  const oldSettings = {
+    port: 4321,
+    installedApps: ["welcome"],
+    database: { driver: "sqlite", path: "data/legacy.sqlite" },
+    admin: { enabled: true },
+    security: { secureCookies: false },
+  };
+  fs.writeFileSync(
+    path.join(projectPath, "settings.json"),
+    `${JSON.stringify(oldSettings, null, 2)}\n`,
+  );
+  fs.writeFileSync(
+    path.join(projectPath, "manage.js"),
+    `const fs = require("node:fs");
+const path = require("node:path");
+const settings = require("./settings.json");
+const [command, name] = process.argv.slice(2);
+function startApp(name) {
+  const appDirectory = path.join(__dirname, "apps", name);
+  fs.mkdirSync(appDirectory, { recursive: true });
+  fs.writeFileSync(path.join(appDirectory, "routes.js"), "module.exports = [];");
+  settings.installedApps.push(name);
+  fs.writeFileSync(path.join(__dirname, "settings.json"), JSON.stringify(settings));
+  console.log(\`App "\${name}" creada. Ejecuta los comandos habituales.\`);
+}
+if (command === "startapp") startApp(name);
+`,
+  );
+
+  upgradeProject(projectPath);
+
+  const migratedSettingsPath = path.join(projectConfigDir, "settings.js");
+  const settings = require(migratedSettingsPath);
+  assert.equal(settings.port, 4321);
+  assert.deepEqual(settings.installedApps, ["welcome"]);
+  assert.equal(settings.projectConfigDir, fs.realpathSync(projectConfigDir));
+  assert.deepEqual(
+    JSON.parse(fs.readFileSync(path.join(projectConfigDir, "settings.legacy.json"), "utf8")),
+    oldSettings,
+  );
+  assert.equal(fs.existsSync(path.join(projectPath, "settings.json")), false);
+  const migratedManager = fs.readFileSync(path.join(projectPath, "manage.js"), "utf8");
+  assert.match(migratedManager, /legacyjson\/settings/);
+  assert.doesNotMatch(migratedManager, /settings\.installedApps\.push/);
+  assert.doesNotMatch(migratedManager, /settings\.json/);
+  assert.equal(
+    fs.readFileSync(path.join(projectPath, "settings.js"), "utf8"),
+    'module.exports = require("./legacyjson/settings");\n',
+  );
+  const createApp = spawnSync(process.execPath, ["manage.js", "startapp", "nueva"], {
+    cwd: projectPath,
+    encoding: "utf8",
+  });
+  assert.equal(createApp.status, 0, createApp.stderr);
+  assert.ok(fs.existsSync(path.join(projectPath, "apps/nueva/routes.js")));
+  assert.match(fs.readFileSync(migratedSettingsPath.replace("settings.js", "routes.js"), "utf8"), /apps\/nueva\/routes/);
+  delete require.cache[require.resolve(migratedSettingsPath)];
+  const settingsAfterStartapp = require(path.join(projectConfigDir, "settings.js"));
+  assert.ok(settingsAfterStartapp.installedApps.includes("nueva"));
+});
+
 async function login(baseUrl, username, password) {
   const formPage = await fetch(`${baseUrl}/login`, { redirect: "manual" });
   const anonymousCookies = cookiesFrom(formPage);
@@ -99,12 +277,16 @@ test("startproject genera un proyecto que sirve la ruta de una app", async (t) =
   );
 
   assert.equal(createApp.status, 0, createApp.stderr);
+  assert.ok(fs.existsSync(path.join(projectPath, "sitio", "settings.js")));
+  assert.ok(fs.existsSync(path.join(projectPath, "sitio", "routes.js")));
+  assert.equal(fs.existsSync(path.join(projectPath, "settings.js")), false);
+  assert.equal(fs.existsSync(path.join(projectPath, "apps/saludo/routes.js")), false);
   const migrate = spawnSync(process.execPath, ["manage.js", "migrate"], {
     cwd: projectPath,
     encoding: "utf8",
   });
   assert.equal(migrate.status, 0, migrate.stderr);
-  const settings = require(path.join(projectPath, "settings.js"));
+  const settings = require(path.join(projectPath, "sitio", "settings.js"));
   const database = createDatabase(settings.database, projectPath);
   const auth = new AuthService(database, settings);
   auth.registerModelPermissions(

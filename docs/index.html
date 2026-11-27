@@ -78,20 +78,21 @@ node manage.js runserver</code></pre>
           <div class="split">
             <pre><code>mi_proyecto/
 ├── manage.js
-├── settings.js
+├── mi_proyecto/
+│   ├── settings.js
+│   └── routes.js
 ├── framework/       Runtime y ORM
 ├── apps/
 │   ├── welcome/     Landing inicial
 │   └── blog/
 │       ├── models.js
-│       ├── routes.js
 │       ├── views.js
 │       └── templates/
 ├── data/            SQLite local
 └── package.json</code></pre>
             <div class="cards" style="grid-template-columns:1fr">
-              <article class="card"><h3>settings.js</h3><p>Puerto, base de datos, admin y seguridad; las apps se detectan automáticamente.</p></article>
-              <article class="card"><h3>apps/&lt;nombre&gt;</h3><p>Modelos, rutas y templates que pertenecen a una funcionalidad.</p></article>
+              <article class="card"><h3>mi_proyecto/</h3><p>Configuración global y rutas centrales de todo el proyecto.</p></article>
+              <article class="card"><h3>apps/&lt;nombre&gt;</h3><p>Modelos, vistas y templates de cada funcionalidad.</p></article>
               <article class="card"><h3>framework/</h3><p>Runtime copiado en cada proyecto para no depender de una descarga externa.</p></article>
             </div>
           </div>
@@ -100,25 +101,27 @@ node manage.js runserver</code></pre>
           <div class="section-top"><span class="section-num">03</span><h2>El manager es la caja de herramientas</h2></div>
           <p class="muted">Ejecuta <code>node manage.js &lt;comando&gt;</code> desde la raíz del proyecto. El manager lee la configuración y coordina las operaciones habituales.</p>
           <div class="table-wrap"><table><thead><tr><th>Comando</th><th>Qué hace</th></tr></thead><tbody>
-            <tr><td><code>startapp blog</code></td><td>Genera rutas, un modelo de ejemplo, template y registra la app.</td></tr>
+            <tr><td><code>startapp blog</code></td><td>Genera modelo, vista y template; añade rutas al archivo central del proyecto.</td></tr>
             <tr><td><code>migrate</code></td><td>Inicializa autenticación y crea las tablas que faltan para los modelos.</td></tr>
             <tr><td><code>createsuperuser admin</code></td><td>Solicita la contraseña sin mostrarla y crea la primera cuenta privilegiada.</td></tr>
             <tr><td><code>runserver [puerto]</code></td><td>Inicia el servidor; por omisión usa el puerto configurado (3000).</td></tr>
-            <tr><td><code>check</code></td><td>Comprueba que cada app registrada tenga rutas.</td></tr>
+            <tr><td><code>check</code></td><td>Comprueba la configuración central o las rutas de apps antiguas.</td></tr>
           </tbody></table></div>
           <div class="callout">El framework no crea cuentas públicas de forma automática. Arranca con un superusuario y crea usuarios normales o staff desde el panel.</div>
           <h3>Configurar settings.js</h3>
-          <p>Los proyectos nuevos incluyen un módulo <code>settings.js</code> en la raíz. Edita sus valores directamente; al ser JavaScript, permite comentarios y variables de entorno:</p>
+          <p>Los proyectos nuevos agrupan la configuración en <code>mi_proyecto/settings.js</code> (reemplaza el nombre con el de tu proyecto). Edita sus valores directamente; al ser JavaScript, permite comentarios y variables de entorno:</p>
           <pre><code>const fs = require("node:fs");
 const path = require("node:path");
 
-const appsDirectory = path.join(__dirname, "apps");
+const projectRoot = path.resolve(__dirname, "..");
+const appsDirectory = path.join(projectRoot, "apps");
 const installedApps = fs.readdirSync(appsDirectory, { withFileTypes: true })
   .filter((entry) => entry.isDirectory() &amp;&amp; /^[a-z][a-z0-9_]*$/.test(entry.name))
   .map((entry) => entry.name)
   .sort();
 
 module.exports = {
+  projectConfigDir: __dirname,
   port: Number(process.env.PORT || 3000),
   installedApps,
   database: {
@@ -130,31 +133,43 @@ module.exports = {
     secureCookies: process.env.SECURE_COOKIES === "true",
   },
 };</code></pre>
-          <p>Las apps válidas dentro de <code>apps/</code> se detectan automáticamente. <code>node manage.js startapp blog</code> crea la carpeta y, al siguiente comando o inicio del servidor, queda disponible sin tocar <code>settings.js</code>. Puedes usar variables del sistema como <code>PORT</code> para el puerto y <code>SECURE_COOKIES=true</code> si el sitio está detrás de HTTPS.</p>
-          <p>Los proyectos generados anteriormente con <code>settings.json</code> pueden seguir usándolo: el actualizador del runtime no cambia ni convierte la configuración para preservar los ajustes existentes.</p>
+          <p>Las apps válidas dentro de <code>apps/</code> se detectan automáticamente. <code>node manage.js startapp blog</code> crea la app y registra sus rutas en <code>mi_proyecto/routes.js</code>. Puedes usar variables del sistema como <code>PORT</code> y <code>SECURE_COOKIES=true</code>.</p>
           <h3>Actualizar el runtime desde GitHub</h3>
           <p>Para poner al día un proyecto ya creado, ejecuta este comando desde su raíz (requiere internet):</p>
           <pre><code>npx --yes github:jurdin32/node-app-starter upgrade .</code></pre>
-          <p>También puedes indicar la ruta del proyecto: <code>npx --yes github:jurdin32/node-app-starter upgrade ../mi_proyecto</code>. El CLI obtiene la versión actual de GitHub, copia los archivos del runtime a <code>framework/</code> y actualiza <code>framework.version</code> en el <code>package.json</code> del proyecto.</p>
-          <p>El actualizador no cambia <code>apps/</code>, <code>settings.js</code> (ni el <code>settings.json</code> de proyectos antiguos), <code>manage.js</code>, dependencias ni la base de datos. Sobrescribe los archivos del runtime con el mismo nombre, pero deja los archivos adicionales; si modificaste <code>framework/</code>, haz un backup o commit y revisa tus cambios antes de ejecutar el comando. Tampoco reemplaza la bienvenida ni los scaffolds de <code>startapp</code> de proyectos existentes: los cambios del generador se aplican al crear proyectos o apps nuevas. La actualización no migra automáticamente cambios de esquema de base de datos.</p>
+          <p>También puedes indicar la ruta del proyecto: <code>npx --yes github:jurdin32/node-app-starter upgrade ../mi_proyecto</code>. El CLI obtiene la versión actual de GitHub, actualiza <code>framework/</code> y <code>framework.version</code>, y migra la configuración antigua a <code>mi_proyecto/</code>.</p>
+          <p>La migración mueve la configuración activa <code>settings.js</code> o convierte <code>settings.json</code> a <code>mi_proyecto/settings.js</code>, conserva una ruta de compatibilidad en la raíz y crea <code>mi_proyecto/routes.js</code> con las rutas actuales de las apps. Las rutas antiguas se importan desde sus archivos existentes y no se borran; las apps nuevas usan el registro central. No reemplaza <code>apps/</code> ni <code>manage.js</code>; en gestores generados antiguos ajusta la importación y escritura del JSON cuando corresponde. No modifica dependencias ni la base de datos. Los JSON antiguos se conservan como <code>settings.legacy.json</code>. Haz backup o commit antes de actualizar: se reemplazan archivos del runtime. Tampoco migra automáticamente cambios de esquema de base de datos.</p>
         </section>
         <section id="apps">
           <div class="section-top"><span class="section-num">04</span><h2>Rutas: request, handler y respuesta</h2></div>
-          <p>Una app declara sus URLs en <code>routes.js</code>, que enlaza método y ruta con una función de <code>views.js</code>. La función de vista recibe <code>request</code>, <code>response</code> y un contexto con los modelos, la base de datos, el usuario autenticado y el renderizador de templates. Es el patrón URL → view de Django, expresado con módulos Node.js.</p>
-          <pre><code>const views = require("./views");
+          <p>Las rutas globales viven en <code>mi_proyecto/routes.js</code>, no dentro de cada app. Ahí importas vistas de las apps y asignas una URL y un método a cada handler, siguiendo el patrón <code>urls.py</code> de Django. La propiedad <code>app</code> indica de qué app cargar la template. Cada vista recibe <code>request</code>, <code>response</code> y el contexto con modelos, base de datos, usuario y renderizador. Conserva los marcadores <code>// APP_VIEWS</code> y <code>// APP_ROUTES</code> para que <code>startapp</code> pueda añadir las apps nuevas automáticamente.</p>
+          <pre><code>const appViews = new Map([
+  ["blog", require("../apps/blog/views")],
+  // startapp añade aquí las vistas
+]);
 
 module.exports = [{
   method: "GET",
   path: "/blog",
   name: "Blog",
-  handler: views.list,
+  app: "blog",
+  handler: appViews.get("blog").list,
 }];</code></pre>
-          <p>La vista <code>views.list</code> consulta el modelo y renderiza una template. Las rutas coinciden por método y pathname exactos. Puedes marcar una ruta como <code>loginRequired: true</code> o exigir roles/permisos; consulta la sección de acceso.</p>
-          <p>La página de bienvenida enlaza automáticamente las rutas GET de las apps. Usa <code>name</code> para el texto del enlace (si no se indica, se muestra la ruta) y <code>hideFromWelcome: true</code> para ocultar una ruta, por ejemplo una página privada.</p>
+          <p>Las rutas coinciden por método y pathname exactos. Puedes marcar una ruta como <code>loginRequired: true</code> o exigir roles/permisos; consulta la sección de acceso. La bienvenida enlaza las rutas GET públicas; usa <code>name</code> para el texto y <code>hideFromWelcome: true</code> para ocultar enlaces.</p>
+          <h3>Cambiar la página principal</h3>
+          <p>En proyectos nuevos, la ruta <code>/</code> inicial muestra la bienvenida generada: reemplaza ese objeto en <code>mi_proyecto/routes.js</code>. En proyectos migrados, añade el siguiente objeto bajo <code>// APP_ROUTES</code>, antes del bloque de rutas heredadas. No dejes dos rutas <code>/</code> en el mismo bloque: se atiende la primera coincidencia.</p>
+          <pre><code>{
+  method: "GET",
+  path: "/",
+  name: "Inicio",
+  app: "blog",
+  handler: appViews.get("blog").list,
+}</code></pre>
+          <p>Así la raíz del sitio muestra la vista del blog; la pantalla de bienvenida ya no será obligatoria.</p>
           <h3 id="tutorial">Tutorial rápido: una lista de tareas</h3>
           <p>Este recorrido crea una app pequeña de principio a fin: modelo, vista, URL, template y datos creados desde el admin. Desde la raíz de tu proyecto ejecuta:</p>
           <pre><code>node manage.js startapp tareas</code></pre>
-          <p>La app aparece automáticamente en <code>settings.js</code> porque el framework descubre las carpetas dentro de <code>apps/</code>. Reemplaza el contenido de <code>apps/tareas/models.js</code> con el modelo:</p>
+          <p>La app se detecta automáticamente. <code>startapp</code> crea el modelo, la vista inicial y una ruta GET para <code>/tareas</code> en <code>mi_proyecto/routes.js</code>. Reemplaza el contenido de <code>apps/tareas/models.js</code> con el modelo:</p>
           <pre><code>const { Model, fields } =
   require("../../framework/orm");
 
@@ -184,15 +199,14 @@ function list(_request, response, { render }) {
 }
 
 module.exports = { list };</code></pre>
-          <p>En <code>apps/tareas/routes.js</code>, enlaza la URL con esa vista y dale un nombre para el enlace de bienvenida:</p>
-          <pre><code>const views = require("./views");
-
-module.exports = [{
+          <p>En <code>mi_proyecto/routes.js</code>, cambia la ruta que creó <code>startapp</code> para usar la vista nueva; conserva las demás rutas:</p>
+          <pre><code>{
   method: "GET",
   path: "/tareas",
   name: "Mis tareas",
-  handler: views.list,
-}];</code></pre>
+  app: "tareas",
+  handler: appViews.get("tareas").list,
+}</code></pre>
           <p>Crea <code>apps/tareas/templates/index.html</code> para mostrar la lista:</p>
           <pre><code>&lt;h1&gt;{{ title }}&lt;/h1&gt;
 {% for task in tasks %}
@@ -247,7 +261,7 @@ Post.configure({
   },
 });
 module.exports = { Author, Post };</code></pre>
-          <p>Los modelos exportados desde <code>models.js</code> se cargan automáticamente para las carpetas de apps válidas. <code>settings.js</code> calcula la lista al iniciar; por eso una app creada con <code>startapp</code> queda registrada automáticamente sin modificar el archivo.</p>
+          <p>Los modelos exportados desde <code>models.js</code> se cargan automáticamente para las carpetas de apps válidas. <code>mi_proyecto/settings.js</code> calcula la lista al iniciar; por eso una app creada con <code>startapp</code> queda registrada automáticamente sin modificar la configuración.</p>
           <h3>Crear, consultar, actualizar y borrar</h3>
           <pre><code>const author = Author.create({ name: "Ada Lovelace" });
 const post = Post.create({
@@ -262,7 +276,7 @@ Post.update(post.id, { published: true });
 const total = Post.count();
 Post.delete(post.id);</code></pre>
           <p><code>create()</code> devuelve la fila creada; <code>all()</code> admite paginación (por defecto hasta 100 filas); <code>filter()</code> combina igualdad de campos con AND; <code>findById()</code> devuelve la fila o <code>null</code>; <code>update()</code> devuelve la fila actualizada; <code>delete()</code> devuelve <code>true</code> si borró una fila. Los campos boolean, JSON y dateTime se convierten entre SQLite y valores JavaScript.</p>
-          <p>Para consultar desde una vista, importa el modelo en <code>routes.js</code> y pásale los resultados a una template:</p>
+          <p>Para consultar desde una vista, importa el modelo en <code>views.js</code> y pásale los resultados a una template:</p>
           <pre><code>const { Post } = require("./models");
 
 module.exports = [{

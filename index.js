@@ -42,6 +42,7 @@ function main(args) {
   if (command === "upgrade") {
     const result = upgradeProject(name || process.cwd());
     console.log(`Framework actualizado a ${result.version} en ${result.projectPath}`);
+    console.log(`Configuración y rutas centrales en ${result.projectConfigDir}`);
     return;
   }
 

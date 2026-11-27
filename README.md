@@ -27,7 +27,7 @@ npx --yes github:jurdin32/node-app-starter --version
 
 ## Configuración del proyecto
 
-Cada proyecto nuevo incluye un módulo `settings.js` en la raíz. Ahí puedes configurar el puerto, la base de datos, el admin y las opciones de seguridad con JavaScript y variables de entorno. Las apps dentro de `apps/` se detectan automáticamente. La guía incluye un ejemplo completo en [Configuración](./docs/index.html#manager).
+Cada proyecto nuevo guarda `settings.js` y `routes.js` en una carpeta interna con el nombre del proyecto (por ejemplo, `mi_proyecto/settings.js`). Así se agrupan la configuración y las rutas globales, mientras que los modelos, vistas y templates permanecen dentro de sus apps.
 
 ## Actualizar un proyecto existente
 
@@ -37,9 +37,9 @@ Desde la raíz de un proyecto generado, ejecuta:
 npx --yes github:jurdin32/node-app-starter upgrade .
 ```
 
-El comando descarga la versión actual desde GitHub, actualiza los archivos de `framework/` y el campo `framework.version` del `package.json` del proyecto. No modifica `apps/`, `settings.js` (ni el `settings.json` de proyectos antiguos), `manage.js` ni la base de datos. Haz un backup o commit antes de actualizar: los archivos del runtime que tengan el mismo nombre serán reemplazados, por lo que las personalizaciones dentro de `framework/` se perderán.
+El comando descarga la versión actual desde GitHub, actualiza los archivos de `framework/` y el campo `framework.version` del `package.json`. También migra `settings.js`/`settings.json` y las rutas existentes a la carpeta interna del proyecto, conservando las apps y manteniendo un `settings.js` de compatibilidad para el código anterior. No modifica la base de datos. Haz un backup o commit antes de actualizar; los archivos del runtime con el mismo nombre serán reemplazados.
 
-El actualizador solo cambia el runtime: no reemplaza la bienvenida ni actualiza los scaffolds de `startapp` en proyectos existentes. Las mejoras del generador se aplican al crear proyectos o apps nuevas.
+El actualizador no reemplaza la bienvenida ni actualiza los scaffolds de `startapp` en proyectos existentes. Las mejoras del generador se aplican al crear proyectos o apps nuevas.
 
 ## Funcionalidades
 
