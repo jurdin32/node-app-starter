@@ -105,15 +105,54 @@ test("upgrade simplifica el scaffold de vistas antiguo sin modificar vistas exis
     "`);",
   ].join("\n");
   manageSource = manageSource.replace(currentScaffold, oldScaffold);
+
+  const currentTemplateWriter =
+    /  fs\.writeFileSync\(\n    path\.join\(appDirectory, "templates", "index\.html"\),\n    `<!doctype html>\n[\s\S]*?\n`,\n  \);/;
+  assert.match(manageSource, currentTemplateWriter);
+  const oldTemplateScaffold = [
+    '  fs.writeFileSync(path.join(appDirectory, "templates", "index.html"), `<!doctype html>',
+    '<html lang="es">',
+    '  <meta charset="utf-8">',
+    '  <title>{{ appName }}</title>',
+    '  <link rel="stylesheet" href="/static/${name}/css/style.css">',
+    '  <h1>App {{ appName }}</h1>',
+    '  <p>Define las URLs globales en la carpeta del proyecto; aquí viven las vistas, modelos y templates de esta app.</p>',
+    "</html>",
+    "`);",
+  ].join("\n");
+  manageSource = manageSource.replace(currentTemplateWriter, () => oldTemplateScaffold);
+
+  const currentStylesheetWriter =
+    /  fs\.writeFileSync\(\n    path\.join\(appDirectory, "static", "css", "style\.css"\),\n    `:root \{\n[\s\S]*?\n`,\n  \);/;
+  assert.match(manageSource, currentStylesheetWriter);
+  const oldStylesheetScaffold = [
+    '  fs.writeFileSync(path.join(appDirectory, "static", "css", "style.css"), `body {',
+    "  font-family: system-ui, sans-serif;",
+    "}",
+    "`);",
+  ].join("\n");
+  manageSource = manageSource.replace(
+    currentStylesheetWriter,
+    () => oldStylesheetScaffold,
+  );
   fs.writeFileSync(managePath, manageSource);
   const existingViewPath = path.join(projectPath, "apps/welcome/views.js");
+  const existingTemplatePath = path.join(projectPath, "apps/welcome/templates/index.html");
+  const existingStylesheetPath = path.join(projectPath, "apps/welcome/static/css/style.css");
   fs.writeFileSync(existingViewPath, "module.exports = { custom: true };\n");
+  fs.writeFileSync(existingTemplatePath, "<h1>Mi template</h1>\n");
+  fs.writeFileSync(existingStylesheetPath, "body { color: rebeccapurple; }\n");
 
   upgradeProject(projectPath);
 
   const upgradedManager = fs.readFileSync(managePath, "utf8");
   assert.ok(upgradedManager.includes('require("../../framework/views")'));
   assert.equal(fs.readFileSync(existingViewPath, "utf8"), "module.exports = { custom: true };\n");
+  assert.equal(fs.readFileSync(existingTemplatePath, "utf8"), "<h1>Mi template</h1>\n");
+  assert.equal(
+    fs.readFileSync(existingStylesheetPath, "utf8"),
+    "body { color: rebeccapurple; }\n",
+  );
   const createApp = spawnSync(process.execPath, ["manage.js", "startapp", "nueva"], {
     cwd: projectPath,
     encoding: "utf8",
@@ -123,6 +162,18 @@ test("upgrade simplifica el scaffold de vistas antiguo sin modificar vistas exis
   assert.match(newViews, /index\(request\)/);
   assert.match(newViews, /render\(request, "index\.html"/);
   assert.doesNotMatch(newViews, /response\.writeHead/);
+  const newTemplate = fs.readFileSync(
+    path.join(projectPath, "apps/nueva/templates/index.html"),
+    "utf8",
+  );
+  const newStylesheet = fs.readFileSync(
+    path.join(projectPath, "apps/nueva/static/css/style.css"),
+    "utf8",
+  );
+  assert.match(newTemplate, /class="app-card"/);
+  assert.match(newTemplate, /\/static\/nueva\/css\/style\.css/);
+  assert.match(newStylesheet, /\.app-card\s*\{/);
+  assert.match(newStylesheet, /\.app-tip\s*\{/);
 });
 
 test("upgrade migra la configuración y conserva rutas existentes", async (t) => {
@@ -425,7 +476,7 @@ test("runserver reinicia el proceso cuando cambia el código de una app", async 
       );
       const stylesheet = await stylesheetResponse.text();
       const restartCount = (output.match(/escuchando en http:\/\/localhost:/g) || []).length;
-      stylesheetUpdated = stylesheet.includes("font-family: serif");
+      stylesheetUpdated = stylesheet.includes("ui-sans-serif, serif");
       if (stylesheetUpdated && restartCount >= 3) break;
     } catch (error) {
       if (error.cause?.code !== "ECONNREFUSED") throw error;
@@ -482,6 +533,14 @@ test("startproject genera un proyecto que sirve la ruta de una app", async (t) =
     "utf8",
   );
   assert.match(generatedView, /\/static\/saludo\/css\/style\.css/);
+  assert.match(generatedView, /class="app-card"/);
+  assert.match(generatedView, /class="app-tip"/);
+  const generatedStylesheet = fs.readFileSync(
+    path.join(projectPath, "apps/saludo/static/css/style.css"),
+    "utf8",
+  );
+  assert.match(generatedStylesheet, /\.app-card\s*\{/);
+  assert.match(generatedStylesheet, /\.app-tip\s*\{/);
   const migrate = spawnSync(process.execPath, ["manage.js", "migrate"], {
     cwd: projectPath,
     encoding: "utf8",
@@ -575,7 +634,7 @@ test("startproject genera un proyecto que sirve la ruta de una app", async (t) =
   const stylesheet = await fetch(`${baseUrl}/static/saludo/css/style.css`);
   assert.equal(stylesheet.status, 200);
   assert.match(stylesheet.headers.get("content-type"), /text\/css/);
-  assert.match(await stylesheet.text(), /font-family: system-ui/);
+  assert.match(await stylesheet.text(), /\.app-card\s*\{/);
   const missingStatic = await fetch(`${baseUrl}/static/saludo/css/missing.css`);
   assert.equal(missingStatic.status, 404);
 

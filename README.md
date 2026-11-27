@@ -37,13 +37,13 @@ Desde la raíz de un proyecto generado, ejecuta:
 npx --yes github:jurdin32/node-app-starter upgrade .
 ```
 
-El comando descarga la versión actual desde GitHub, actualiza los archivos de `framework/` y el campo `framework.version` del `package.json`. También migra `settings.js`/`settings.json` y las rutas existentes a la carpeta interna del proyecto, conservando las apps y manteniendo un `settings.js` de compatibilidad. En gestores generados antiguos, actualiza las líneas necesarias de `manage.js` para la migración y el reinicio automático; no reemplaza el archivo completo. Crea `static/css/style.css` cuando falte, sin sobrescribir CSS existente. No modifica la base de datos. Haz un backup o commit antes de actualizar; los archivos del runtime con el mismo nombre serán reemplazados.
+El comando descarga la versión actual desde GitHub, actualiza los archivos de `framework/` y el campo `framework.version` del `package.json`. También migra `settings.js`/`settings.json` y las rutas existentes a la carpeta interna del proyecto, conservando las apps y manteniendo un `settings.js` de compatibilidad. En gestores generados antiguos, actualiza las líneas necesarias de `manage.js` para la migración, el reinicio automático y el scaffold de `startapp`; no reemplaza el archivo completo ni tus vistas/templates/CSS existentes. Crea `static/css/style.css` cuando falte, sin sobrescribir CSS existente. No modifica la base de datos. Haz un backup o commit antes de actualizar; los archivos del runtime con el mismo nombre serán reemplazados.
 
 El actualizador no reemplaza la bienvenida ni los archivos de vistas existentes. En gestores generados compatibles, actualiza el scaffold de `startapp` para que las apps nuevas usen la API simplificada de vistas.
 
 ## Funcionalidades
 
-- Apps modulares con URLs, vistas, modelos, templates y CSS estático en `apps/<nombre>/static/css/`.
+- Apps modulares con template inicial estilizada y CSS de ejemplo en `apps/<nombre>/static/css/`.
 - Vistas nuevas estilo Django: una función recibe `request` y devuelve `render(request, plantilla, contexto)`; las firmas antiguas siguen funcionando.
 - Servidor de desarrollo con reinicio automático al cambiar apps, configuración o runtime.
 - ORM SQLite nativo con CRUD, campos, claves foráneas y transacciones.

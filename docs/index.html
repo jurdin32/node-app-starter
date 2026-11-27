@@ -103,7 +103,7 @@ node manage.js runserver</code></pre>
           <div class="section-top"><span class="section-num">03</span><h2>El manager es la caja de herramientas</h2></div>
           <p class="muted">Ejecuta <code>node manage.js &lt;comando&gt;</code> desde la raíz del proyecto. El manager lee la configuración y coordina las operaciones habituales.</p>
           <div class="table-wrap"><table><thead><tr><th>Comando</th><th>Qué hace</th></tr></thead><tbody>
-            <tr><td><code>startapp blog</code></td><td>Genera modelo, vista, template y CSS; añade rutas al archivo central. El servidor de desarrollo se reinicia automáticamente.</td></tr>
+            <tr><td><code>startapp blog</code></td><td>Genera modelo y vista, una página inicial estilizada con CSS de ejemplo, y añade rutas. El servidor de desarrollo se reinicia automáticamente.</td></tr>
             <tr><td><code>migrate</code></td><td>Inicializa autenticación y crea las tablas que faltan para los modelos.</td></tr>
             <tr><td><code>createsuperuser admin</code></td><td>Solicita la contraseña sin mostrarla y crea la primera cuenta privilegiada.</td></tr>
             <tr><td><code>runserver [puerto]</code></td><td>Inicia en modo desarrollo y reinicia al cambiar apps, rutas, templates, CSS o runtime. Usa <code>--no-watch</code> o <code>NODE_ENV=production</code> para desactivar la vigilancia.</td></tr>
@@ -135,12 +135,12 @@ module.exports = {
     secureCookies: process.env.SECURE_COOKIES === "true",
   },
 };</code></pre>
-          <p>Las apps válidas dentro de <code>apps/</code> se detectan automáticamente. <code>node manage.js startapp blog</code> crea la app, incluyendo <code>static/css/style.css</code>, y registra sus rutas en <code>mi_proyecto/routes.js</code>. En modo desarrollo, <code>runserver</code> vigila las apps, la configuración y el runtime; al crear o cambiar archivos reinicia el servidor automáticamente. Puedes usar <code>node manage.js runserver --no-watch</code> o <code>NODE_ENV=production node manage.js runserver</code> para desactivar la vigilancia. También puedes configurar <code>PORT</code> y <code>SECURE_COOKIES=true</code>.</p>
+          <p>Las apps válidas dentro de <code>apps/</code> se detectan automáticamente. <code>node manage.js startapp blog</code> crea una página inicial lista para ver, enlaza <code>static/css/style.css</code> y muestra en el diseño cómo personalizarla; también registra las rutas en <code>mi_proyecto/routes.js</code>. En modo desarrollo, <code>runserver</code> vigila las apps, la configuración y el runtime; al crear o cambiar archivos reinicia el servidor automáticamente. Puedes usar <code>node manage.js runserver --no-watch</code> o <code>NODE_ENV=production node manage.js runserver</code> para desactivar la vigilancia. También puedes configurar <code>PORT</code> y <code>SECURE_COOKIES=true</code>.</p>
           <h3>Actualizar el runtime desde GitHub</h3>
           <p>Para poner al día un proyecto ya creado, ejecuta este comando desde su raíz (requiere internet):</p>
           <pre><code>npx --yes github:jurdin32/node-app-starter upgrade .</code></pre>
           <p>También puedes indicar la ruta del proyecto: <code>npx --yes github:jurdin32/node-app-starter upgrade ../mi_proyecto</code>. El CLI obtiene la versión actual de GitHub, actualiza <code>framework/</code> y <code>framework.version</code>, y migra la configuración antigua a <code>mi_proyecto/</code>.</p>
-          <p>La migración mueve la configuración activa <code>settings.js</code> o convierte <code>settings.json</code> a <code>mi_proyecto/settings.js</code>, conserva una ruta de compatibilidad en la raíz y crea <code>mi_proyecto/routes.js</code> con las rutas actuales de las apps. Las rutas antiguas se importan desde sus archivos existentes y no se borran; las apps nuevas usan el registro central. Crea <code>static/css/style.css</code> en las apps antiguas si falta, habilita reinicio automático y actualiza el scaffold de vistas de gestores generados compatibles. No reemplaza las vistas de tus apps. No modifica dependencias ni la base de datos. Los JSON antiguos se conservan como <code>settings.legacy.json</code>. Haz backup o commit antes de actualizar: se reemplazan archivos del runtime. Tampoco migra automáticamente cambios de esquema de base de datos.</p>
+          <p>La migración mueve la configuración activa <code>settings.js</code> o convierte <code>settings.json</code> a <code>mi_proyecto/settings.js</code>, conserva una ruta de compatibilidad en la raíz y crea <code>mi_proyecto/routes.js</code> con las rutas actuales de las apps. Las rutas antiguas se importan desde sus archivos existentes y no se borran; las apps nuevas usan el registro central. Crea <code>static/css/style.css</code> en las apps antiguas si falta, habilita reinicio automático y actualiza el scaffold de vistas, template y CSS de gestores generados compatibles. No reemplaza los archivos de tus apps. No modifica dependencias ni la base de datos. Los JSON antiguos se conservan como <code>settings.legacy.json</code>. Haz backup o commit antes de actualizar: se reemplazan archivos del runtime. Tampoco migra automáticamente cambios de esquema de base de datos.</p>
         </section>
         <section id="apps">
           <div class="section-top"><span class="section-num">04</span><h2>Rutas: request, handler y respuesta</h2></div>
@@ -423,7 +423,7 @@ main().catch((error) =&gt; {
 });</code></pre><p class="muted">Soporta variables, acceso con puntos y loops. Los valores se escapan como HTML y las templates no ejecutan JavaScript.</p></div>
           </div>
           <h3>CSS y archivos estáticos por app</h3>
-          <p><code>startapp</code> crea <code>apps/blog/static/css/style.css</code>. Los recursos se sirven desde <code>/static/&lt;app&gt;/...</code>; enlaza la hoja en una template así:</p>
+          <p><code>startapp</code> crea una template inicial estilizada y <code>apps/blog/static/css/style.css</code> con reglas de ejemplo ya enlazadas. Usa esa estructura como referencia y personaliza el CSS. Los recursos se sirven desde <code>/static/&lt;app&gt;/...</code>:</p>
           <pre><code>&lt;link rel="stylesheet" href="/static/blog/css/style.css"&gt;</code></pre>
           <p>Agrega tus reglas en <code>apps/blog/static/css/style.css</code>. El servidor de desarrollo observa los archivos de las apps y se reinicia al guardarlos; para producción, ejecuta <code>NODE_ENV=production node manage.js runserver</code> o usa <code>--no-watch</code>.</p>
         </section>
