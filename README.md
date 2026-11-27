@@ -35,7 +35,7 @@ npx --yes github:jurdin32/node-app-starter --version
 - Admin CRUD para modelos, gestión de usuarios, grupos y permisos.
 - Comandos `startapp`, `migrate`, `createsuperuser`, `runserver` y `check`.
 
-SQLite es el único driver incluido; PostgreSQL y MySQL requieren adapters opcionales. Las migraciones crean tablas faltantes, pero todavía no aplican cambios de esquema a tablas existentes.
+SQLite es el único driver incluido. Los clientes npm para otros motores son `pg` (PostgreSQL), `mysql2` (MySQL) y `mongodb` (MongoDB), pero este proyecto no incluye integraciones compatibles: instalarlos no basta para conectar el framework. Consulta la sección de [otros motores en la guía](./docs/index.html#postgresql). Las migraciones crean tablas faltantes, pero todavía no aplican cambios de esquema a tablas existentes.
 
 Antes de producción, configura `security.secureCookies: true` detrás de HTTPS. El límite de intentos de login es en memoria del proceso, por lo que un despliegue con varias instancias necesita almacenamiento compartido.
 

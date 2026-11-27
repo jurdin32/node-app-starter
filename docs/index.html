@@ -52,7 +52,7 @@
     <div class="doc-layout">
       <nav class="sidebar" aria-label="Índice de documentación">
         <strong>Recorrido</strong><a href="#primeros-pasos">01 · Crear proyecto</a><a href="#estructura">02 · Estructura</a><a href="#manager">03 · manage.js</a>
-        <strong>Construir</strong><a href="#apps">Apps y rutas</a><a href="#datos">ORM y base de datos</a><a href="#templates">Templates</a>
+        <strong>Construir</strong><a href="#apps">Apps y rutas</a><a href="#datos">ORM y base de datos</a><a href="#postgresql">PostgreSQL</a><a href="#templates">Templates</a>
         <strong>Proteger y gestionar</strong><a href="#acceso">Login y roles</a><a href="#permisos">Permisos de ruta</a><a href="#admin">Panel admin</a><a href="#produccion">Producción</a>
       </nav>
       <main>
@@ -207,7 +207,35 @@ module.exports = [{
 {% endfor %}</code></pre>
           <p class="muted">Las templates admiten variables y acceso por puntos como <code>{{ post.title }}</code>, además de loops. Los valores se escapan como HTML automáticamente.</p>
           <div class="callout">Después de añadir o cambiar campos, ejecuta <code>node manage.js migrate</code>. Actualmente <code>migrate</code> crea tablas faltantes; no altera tablas existentes para añadir, eliminar o modificar columnas. Para cambios de esquema existentes, planifica una migración de datos/esquema antes de desplegar.</div>
-          <p class="muted">El driver incluido es SQLite vía <code>node:sqlite</code>. PostgreSQL y MySQL requieren adapters externos.</p>
+          <p class="muted">El driver listo para usar es SQLite vía <code>node:sqlite</code>. PostgreSQL y MySQL no tienen adapters listos para usar; consulta la sección de PostgreSQL para conocer el punto de extensión y sus limitaciones actuales.</p>
+          <h3 id="postgresql">Conectar otros motores: PostgreSQL, MySQL y MongoDB</h3>
+          <div class="callout warning"><strong>Importante:</strong> este framework todavía no incluye un adapter PostgreSQL listo para usar. Cambiar <code>driver</code> en <code>settings.json</code> o instalar el paquete <code>pg</code> no basta para conectar la aplicación; el ORM, la autenticación y las migraciones actuales usan llamadas síncronas y SQL específico de SQLite.</div>
+          <h3>Paquetes cliente por motor</h3>
+          <div class="table-wrap"><table><thead><tr><th>Motor</th><th>Paquete npm</th><th>Instalación desde la raíz del proyecto generado</th><th>Soporte en este framework</th></tr></thead><tbody>
+            <tr><td>SQLite</td><td><code>node:sqlite</code> (incluido en Node.js)</td><td>No requiere instalación</td><td>Compatible y listo para usar</td></tr>
+            <tr><td>PostgreSQL</td><td><code>pg</code></td><td><code>npm install pg</code></td><td>El cliente se puede instalar, pero no hay adapter compatible incluido</td></tr>
+            <tr><td>MySQL</td><td><code>mysql2</code></td><td><code>npm install mysql2</code></td><td>El cliente se puede instalar, pero no hay adapter compatible incluido</td></tr>
+            <tr><td>MongoDB</td><td><code>mongodb</code></td><td><code>npm install mongodb</code></td><td>El cliente se puede instalar, pero el ORM SQL actual no es compatible</td></tr>
+          </tbody></table></div>
+          <p>Instala solo el cliente del motor que vas a integrar. Ejecuta el comando dentro del proyecto generado para guardarlo en sus dependencias. La instalación agrega la biblioteca cliente, no la conexión del framework: debes implementar o incorporar una integración y probar su compatibilidad con todo el runtime.</p>
+          <p>El runtime permite cargar un adapter local para un driver externo. Cuando ya tienes un adapter compatible, la configuración tiene esta forma:</p>
+          <pre><code>{
+  "database": {
+    "driver": "postgres",
+    "adapter": "./adapters/postgres.js"
+  }
+}</code></pre>
+          <p>La ruta de <code>adapter</code> se resuelve desde la raíz del proyecto. El módulo debe exportar <code>createDatabase(config, rootDir)</code> y devolver un objeto que implemente <code>all(sql, ...params)</code>, <code>get(sql, ...params)</code>, <code>run(sql, ...params)</code>, <code>exec(sql)</code>, <code>transaction(callback)</code> y <code>close()</code>. El runtime llama esas operaciones de forma síncrona. No se incluye un archivo <code>adapters/postgres.js</code> ni <code>adapters/mysql.js</code>: tienen que existir y ser compatibles antes de usar esa configuración.</p>
+          <p>Para una integración relacional real, el adapter y el framework deben resolver además las diferencias de dialecto: PostgreSQL usa parámetros como <code>$1</code> en lugar de <code>?</code>; el framework contiene SQL y definiciones de esquema de SQLite, por ejemplo <code>INSERT OR IGNORE</code>, <code>PRAGMA</code> y <code>AUTOINCREMENT</code>. Los clientes habituales <code>pg</code> y <code>mysql2</code> exponen operaciones asíncronas, así que no cumplen por sí solos el contrato síncrono que actualmente esperan el ORM, el login, el admin y <code>manage.js</code>.</p>
+          <div class="callout warning"><strong>MongoDB requiere una integración distinta:</strong> el paquete oficial es <code>mongodb</code> y se instala con <code>npm install mongodb</code>, pero MongoDB es una base documental, no SQL. No puede conectarse implementando solo el adapter SQL descrito arriba: el ORM actual, las claves foráneas, las migraciones, la autenticación y el admin esperan tablas y consultas SQL. Para usar MongoDB habría que desarrollar una capa de persistencia documental y adaptar esas partes del framework; actualmente no está soportado.</div>
+          <ol>
+            <li>Prepara una base de datos y un usuario de PostgreSQL con privilegios mínimos.</li>
+            <li>Instala el cliente correspondiente: <code>npm install pg</code> para PostgreSQL, <code>npm install mysql2</code> para MySQL o <code>npm install mongodb</code> para MongoDB.</li>
+            <li>Implementa o incorpora un adapter compatible y guárdalo en el proyecto; no pongas credenciales en el repositorio.</li>
+            <li>Lee las credenciales desde variables de entorno o un gestor de secretos dentro del adapter y configura <code>driver</code> y <code>adapter</code> como en el ejemplo.</li>
+            <li>Antes de usarlo, valida conexión, transacciones, claves foráneas, tipos, creación de usuarios, permisos y migraciones en una base de pruebas.</li>
+          </ol>
+          <p>Hasta que exista una integración compatible y se adapte la capa de datos, conserva <code>"driver": "sqlite"</code>. PostgreSQL, MySQL y MongoDB no están soportados directamente; esta sección describe los paquetes cliente y las limitaciones actuales, no una receta que funcione solo con cambiar la configuración.</p>
         </section>
         <section id="templates">
           <div class="section-top"><span class="section-num">06</span><h2>Templates: los datos llegan desde el handler</h2></div>
