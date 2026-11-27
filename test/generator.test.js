@@ -79,6 +79,19 @@ test("startproject genera un proyecto que sirve la ruta de una app", async (t) =
     username: "admin",
     password: "correct-horse-battery",
   });
+  const shortSuperuser = auth.createSuperuser({
+    username: "short",
+    password: "abc",
+  });
+  assert.equal(shortSuperuser.username, "short");
+  assert.throws(
+    () => auth.createSuperuser({ username: "too-short", password: "ab" }),
+    /entre 3 y 1024/,
+  );
+  assert.throws(
+    () => auth.createUser({ username: "normal", password: "abc" }),
+    /entre 12 y 1024/,
+  );
   const staff = auth.createUser({
     username: "editor",
     password: "staff-password-123",
