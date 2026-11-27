@@ -19,6 +19,16 @@ function cookieValue(cookieHeader, name) {
   return cookie?.slice(name.length + 1);
 }
 
+test("CLI help documents the GitHub invocation", () => {
+  const result = spawnSync(
+    process.execPath,
+    [path.join(__dirname, "../index.js"), "--help"],
+    { encoding: "utf8" },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /npx --yes github:jurdin32\/node-app-starter startproject <nombre>/);
+});
+
 async function login(baseUrl, username, password) {
   const formPage = await fetch(`${baseUrl}/login`, { redirect: "manual" });
   const anonymousCookies = cookiesFrom(formPage);

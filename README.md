@@ -6,8 +6,10 @@ El núcleo usa APIs integradas de Node.js y SQLite (`node:sqlite`), sin paquetes
 
 ## Crear y arrancar un proyecto
 
+No necesitas clonar ni descargar manualmente este repositorio. Ejecuta el CLI directamente desde GitHub con `npx` (requiere conexión a internet):
+
 ```sh
-node index.js startproject mi_proyecto
+npx --yes github:jurdin32/node-app-starter startproject mi_proyecto
 cd mi_proyecto
 node manage.js startapp blog
 node manage.js migrate
@@ -15,7 +17,13 @@ node manage.js createsuperuser admin
 node manage.js runserver
 ```
 
-La app incluye una bienvenida en `/`, login en `/login`, y un panel autenticado en `/admin`.
+`npx` obtiene el CLI de GitHub en su caché y crea `mi_proyecto` en el directorio actual. La app incluye una bienvenida en `/`, login en `/login`, y un panel autenticado en `/admin`.
+
+Para comprobar la versión sin clonar el repositorio:
+
+```sh
+npx --yes github:jurdin32/node-app-starter --version
+```
 
 ## Funcionalidades
 

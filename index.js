@@ -4,13 +4,16 @@ const { FRAMEWORK_VERSION, startProject } = require("./lib/generator");
 
 function printUsage() {
   console.log(`Uso:
+  npx --yes github:jurdin32/node-app-starter startproject <nombre>
+  npx --yes github:jurdin32/node-app-starter --version
+
+  En desarrollo local:
   node index.js startproject <nombre>
-    node index.js --version
 
   Crea un proyecto Node.js. Dentro del proyecto:
   node manage.js startapp <nombre>
-    node manage.js migrate
-    node manage.js createsuperuser <usuario>
+  node manage.js migrate
+  node manage.js createsuperuser <usuario>
   node manage.js runserver [puerto]`);
 }
 
@@ -19,6 +22,11 @@ function main(args) {
 
   if (command === "--version" || command === "-v") {
     console.log(`Node App Starter ${FRAMEWORK_VERSION}`);
+    return;
+  }
+
+  if (command === "--help" || command === "-h") {
+    printUsage();
     return;
   }
 

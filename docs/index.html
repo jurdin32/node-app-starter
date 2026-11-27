@@ -62,16 +62,16 @@
         </div>
         <section id="primeros-pasos">
           <div class="section-top"><span class="section-num">01</span><h2>Empieza por generar un proyecto</h2></div>
-          <p class="muted">Ejecuta estos comandos desde el repositorio de Node App Starter. El proyecto nuevo incluye una página de bienvenida azul con su versión, comandos, estructura y orientación de despliegue.</p>
-          <pre><code>node index.js --version
-node index.js startproject mi_proyecto
+          <p class="muted">No hace falta clonar ni descargar manualmente Node App Starter. <code>npx</code> invoca el CLI directamente desde GitHub; el proyecto nuevo incluye una bienvenida azul con versión, estructura y pasos de despliegue.</p>
+          <pre><code>npx --yes github:jurdin32/node-app-starter --version
+npx --yes github:jurdin32/node-app-starter startproject mi_proyecto
 cd mi_proyecto
 node manage.js check
 node manage.js startapp blog
 node manage.js migrate
 node manage.js createsuperuser admin
 node manage.js runserver</code></pre>
-          <p>Abre <code>http://localhost:3000/</code>; crea el usuario inicial en la terminal y luego visita <code>/login</code> y <code>/admin</code>.</p>
+          <p><code>npx</code> obtiene el CLI de GitHub en su caché y crea la carpeta del proyecto en el directorio actual. Requiere conexión a internet. Después abre <code>http://localhost:3000/</code>, crea el usuario inicial en la terminal y visita <code>/login</code> y <code>/admin</code>.</p>
         </section>
         <section id="estructura">
           <div class="section-top"><span class="section-num">02</span><h2>Una app por responsabilidad</h2></div>
