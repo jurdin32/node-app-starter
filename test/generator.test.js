@@ -277,6 +277,7 @@ test("startproject genera un proyecto que sirve la ruta de una app", async (t) =
   );
 
   assert.equal(createApp.status, 0, createApp.stderr);
+  assert.match(createApp.stdout, /servidor ya estaba iniciado/i);
   assert.ok(fs.existsSync(path.join(projectPath, "sitio", "settings.js")));
   assert.ok(fs.existsSync(path.join(projectPath, "sitio", "routes.js")));
   assert.equal(fs.existsSync(path.join(projectPath, "settings.js")), false);

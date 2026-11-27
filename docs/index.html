@@ -101,7 +101,7 @@ node manage.js runserver</code></pre>
           <div class="section-top"><span class="section-num">03</span><h2>El manager es la caja de herramientas</h2></div>
           <p class="muted">Ejecuta <code>node manage.js &lt;comando&gt;</code> desde la raíz del proyecto. El manager lee la configuración y coordina las operaciones habituales.</p>
           <div class="table-wrap"><table><thead><tr><th>Comando</th><th>Qué hace</th></tr></thead><tbody>
-            <tr><td><code>startapp blog</code></td><td>Genera modelo, vista y template; añade rutas al archivo central del proyecto.</td></tr>
+            <tr><td><code>startapp blog</code></td><td>Genera modelo, vista y template; añade rutas al archivo central. Reinicia el servidor si ya estaba iniciado.</td></tr>
             <tr><td><code>migrate</code></td><td>Inicializa autenticación y crea las tablas que faltan para los modelos.</td></tr>
             <tr><td><code>createsuperuser admin</code></td><td>Solicita la contraseña sin mostrarla y crea la primera cuenta privilegiada.</td></tr>
             <tr><td><code>runserver [puerto]</code></td><td>Inicia el servidor; por omisión usa el puerto configurado (3000).</td></tr>
@@ -133,7 +133,7 @@ module.exports = {
     secureCookies: process.env.SECURE_COOKIES === "true",
   },
 };</code></pre>
-          <p>Las apps válidas dentro de <code>apps/</code> se detectan automáticamente. <code>node manage.js startapp blog</code> crea la app y registra sus rutas en <code>mi_proyecto/routes.js</code>. Puedes usar variables del sistema como <code>PORT</code> y <code>SECURE_COOKIES=true</code>.</p>
+          <p>Las apps válidas dentro de <code>apps/</code> se detectan automáticamente. <code>node manage.js startapp blog</code> crea la app y registra sus rutas en <code>mi_proyecto/routes.js</code>. El servidor carga las rutas al arrancar: si ejecutas <code>startapp</code> mientras está activo, deténlo con <code>Ctrl+C</code> y vuelve a iniciar <code>node manage.js runserver</code>. Puedes usar variables del sistema como <code>PORT</code> y <code>SECURE_COOKIES=true</code>.</p>
           <h3>Actualizar el runtime desde GitHub</h3>
           <p>Para poner al día un proyecto ya creado, ejecuta este comando desde su raíz (requiere internet):</p>
           <pre><code>npx --yes github:jurdin32/node-app-starter upgrade .</code></pre>
