@@ -2,7 +2,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { spawnSync } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
+const net = require("node:net");
 const test = require("node:test");
 const { FRAMEWORK_VERSION, startProject, upgradeProject } = require("../lib/generator");
 const { AuthService } = require("../lib/runtime/auth");
@@ -17,6 +18,18 @@ function cookiesFrom(response) {
 function cookieValue(cookieHeader, name) {
   const cookie = cookieHeader.split("; ").find((entry) => entry.startsWith(`${name}=`));
   return cookie?.slice(name.length + 1);
+}
+
+function sleep(milliseconds) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+async function unusedPort() {
+  const listener = net.createServer();
+  await new Promise((resolve) => listener.listen(0, "127.0.0.1", resolve));
+  const { port } = listener.address();
+  await new Promise((resolve) => listener.close(resolve));
+  return port;
 }
 
 test("CLI help documents the GitHub invocation", () => {
@@ -118,6 +131,11 @@ module.exports = {
     path.join(projectPath, "apps/blog/templates/index.html"),
     "<h1>{{ title }}</h1>\n",
   );
+  fs.mkdirSync(path.join(projectPath, "apps/blog/static/css"), { recursive: true });
+  fs.writeFileSync(
+    path.join(projectPath, "apps/blog/static/css/custom.css"),
+    "h1 { color: rebeccapurple; }\n",
+  );
   fs.writeFileSync(
     path.join(projectPath, "apps/blog/routes.js"),
     `const views = require("./views");
@@ -144,6 +162,11 @@ module.exports = [{
   assert.equal(
     fs.readFileSync(path.join(projectPath, "apps/blog/routes.js"), "utf8").includes("path: \"/blog\""),
     true,
+  );
+  assert.ok(fs.existsSync(path.join(projectPath, "apps/blog/static/css/style.css")));
+  assert.equal(
+    fs.readFileSync(path.join(projectPath, "apps/blog/static/css/custom.css"), "utf8"),
+    "h1 { color: rebeccapurple; }\n",
   );
 
   const managedCheck = spawnSync(process.execPath, ["manage.js", "check"], {
@@ -197,7 +220,8 @@ test("upgrade convierte settings.json y conserva una copia histórica", (t) => {
     `const fs = require("node:fs");
 const path = require("node:path");
 const settings = require("./settings.json");
-const [command, name] = process.argv.slice(2);
+    const [command, ...args] = process.argv.slice(2);
+    const name = args[0];
 function startApp(name) {
   const appDirectory = path.join(__dirname, "apps", name);
   fs.mkdirSync(appDirectory, { recursive: true });
@@ -207,6 +231,21 @@ function startApp(name) {
   console.log(\`App "\${name}" creada. Ejecuta los comandos habituales.\`);
 }
 if (command === "startapp") startApp(name);
+function runServer(portArgument) {
+  const port = portArgument === undefined ? settings.port : Number(portArgument);
+  const server = require("./framework/server").createServer(settings, __dirname);
+  server.listen(port, () => console.log("escuchando"));
+}
+
+try {
+  if (command === "startapp") {
+    startApp(name);
+  } else if (command === "runserver") {
+    runServer(args[0]);
+  }
+} catch (error) {
+  process.exitCode = 1;
+}
 `,
   );
 
@@ -226,6 +265,8 @@ if (command === "startapp") startApp(name);
   assert.match(migratedManager, /legacyjson\/settings/);
   assert.doesNotMatch(migratedManager, /settings\.installedApps\.push/);
   assert.doesNotMatch(migratedManager, /settings\.json/);
+  assert.match(migratedManager, /--watch-path=apps/);
+  assert.match(migratedManager, /__runserver/);
   assert.equal(
     fs.readFileSync(path.join(projectPath, "settings.js"), "utf8"),
     'module.exports = require("./legacyjson/settings");\n',
@@ -240,6 +281,111 @@ if (command === "startapp") startApp(name);
   delete require.cache[require.resolve(migratedSettingsPath)];
   const settingsAfterStartapp = require(path.join(projectConfigDir, "settings.js"));
   assert.ok(settingsAfterStartapp.installedApps.includes("nueva"));
+});
+
+test("runserver reinicia el proceso cuando cambia el código de una app", async (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "node-app-starter-watch-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const projectPath = startProject("watched", directory);
+  const migrate = spawnSync(process.execPath, ["manage.js", "migrate"], {
+    cwd: projectPath,
+    encoding: "utf8",
+  });
+  assert.equal(migrate.status, 0, migrate.stderr);
+
+  const port = await unusedPort();
+  const serverProcess = spawn(
+    process.execPath,
+    ["manage.js", "runserver", String(port)],
+    {
+      cwd: projectPath,
+      detached: process.platform !== "win32",
+      env: { ...process.env, NODE_ENV: "development" },
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
+  let output = "";
+  serverProcess.stdout.setEncoding("utf8").on("data", (chunk) => {
+    output += chunk;
+  });
+  serverProcess.stderr.setEncoding("utf8").on("data", (chunk) => {
+    output += chunk;
+  });
+  t.after(async () => {
+    if (serverProcess.exitCode !== null) return;
+    try {
+      if (process.platform !== "win32") process.kill(-serverProcess.pid, "SIGTERM");
+      else serverProcess.kill("SIGTERM");
+    } catch (error) {
+      if (error.code !== "ESRCH") throw error;
+    }
+    await Promise.race([
+      new Promise((resolve) => serverProcess.once("exit", resolve)),
+      sleep(3000),
+    ]);
+  });
+
+  const waitForResponseAt = async (url, pattern) => {
+    const deadline = Date.now() + 12000;
+    while (Date.now() < deadline) {
+      if (serverProcess.exitCode !== null) {
+        assert.fail(`runserver terminó antes de tiempo:\n${output}`);
+      }
+      try {
+        const response = await fetch(url);
+        const body = await response.text();
+        if (response.status === 200 && pattern.test(body)) return body;
+      } catch {
+        await sleep(100);
+      }
+      await sleep(100);
+    }
+    assert.fail(`No se recibió la respuesta esperada.\n${output}`);
+  };
+
+  const baseUrl = `http://127.0.0.1:${port}`;
+  await waitForResponseAt(`${baseUrl}/`, /Node App Starter/);
+  const createApp = spawnSync(process.execPath, ["manage.js", "startapp", "saludo"], {
+    cwd: projectPath,
+    encoding: "utf8",
+  });
+  assert.equal(createApp.status, 0, createApp.stderr);
+  assert.match(createApp.stdout, /reinicia automáticamente/i);
+  assert.match(await waitForResponseAt(`${baseUrl}/saludo`, /App saludo/), /App saludo/);
+  const viewPath = path.join(projectPath, "apps/saludo/views.js");
+  fs.writeFileSync(
+    viewPath,
+    fs.readFileSync(viewPath, "utf8").replace('appName: "saludo"', 'appName: "Actualizado"'),
+  );
+  assert.match(
+    await waitForResponseAt(`${baseUrl}/saludo`, /App Actualizado/),
+    /App Actualizado/,
+  );
+  assert.ok((output.match(/escuchando en http:\/\/localhost:/g) || []).length >= 2, output);
+
+  const stylesheetPath = path.join(projectPath, "apps/saludo/static/css/style.css");
+  fs.writeFileSync(
+    stylesheetPath,
+    fs.readFileSync(stylesheetPath, "utf8").replace("system-ui", "serif"),
+  );
+  const restartDeadline = Date.now() + 12000;
+  let stylesheetUpdated = false;
+  while (Date.now() < restartDeadline) {
+    try {
+      const stylesheetResponse = await fetch(
+        `${baseUrl}/static/saludo/css/style.css`,
+      );
+      const stylesheet = await stylesheetResponse.text();
+      const restartCount = (output.match(/escuchando en http:\/\/localhost:/g) || []).length;
+      stylesheetUpdated = stylesheet.includes("font-family: serif");
+      if (stylesheetUpdated && restartCount >= 3) break;
+    } catch (error) {
+      if (error.cause?.code !== "ECONNREFUSED") throw error;
+    }
+    await sleep(100);
+  }
+  assert.equal(stylesheetUpdated, true);
+  assert.ok((output.match(/escuchando en http:\/\/localhost:/g) || []).length >= 3, output);
 });
 
 async function login(baseUrl, username, password) {
@@ -277,11 +423,17 @@ test("startproject genera un proyecto que sirve la ruta de una app", async (t) =
   );
 
   assert.equal(createApp.status, 0, createApp.stderr);
-  assert.match(createApp.stdout, /servidor ya estaba iniciado/i);
+  assert.match(createApp.stdout, /reinicia automáticamente/i);
   assert.ok(fs.existsSync(path.join(projectPath, "sitio", "settings.js")));
   assert.ok(fs.existsSync(path.join(projectPath, "sitio", "routes.js")));
   assert.equal(fs.existsSync(path.join(projectPath, "settings.js")), false);
   assert.equal(fs.existsSync(path.join(projectPath, "apps/saludo/routes.js")), false);
+  assert.ok(fs.existsSync(path.join(projectPath, "apps/saludo/static/css/style.css")));
+  const generatedView = fs.readFileSync(
+    path.join(projectPath, "apps/saludo/templates/index.html"),
+    "utf8",
+  );
+  assert.match(generatedView, /\/static\/saludo\/css\/style\.css/);
   const migrate = spawnSync(process.execPath, ["manage.js", "migrate"], {
     cwd: projectPath,
     encoding: "utf8",
@@ -353,6 +505,12 @@ test("startproject genera un proyecto que sirve la ruta de una app", async (t) =
   const response = await fetch(`${baseUrl}/saludo`);
   assert.equal(response.status, 200);
   assert.match(await response.text(), /App saludo/);
+  const stylesheet = await fetch(`${baseUrl}/static/saludo/css/style.css`);
+  assert.equal(stylesheet.status, 200);
+  assert.match(stylesheet.headers.get("content-type"), /text\/css/);
+  assert.match(await stylesheet.text(), /font-family: system-ui/);
+  const missingStatic = await fetch(`${baseUrl}/static/saludo/css/missing.css`);
+  assert.equal(missingStatic.status, 404);
 
   const welcome = await fetch(`${baseUrl}/`);
   assert.equal(welcome.status, 200);

@@ -16,7 +16,7 @@ function printUsage() {
   node manage.js startapp <nombre>
   node manage.js migrate
   node manage.js createsuperuser <usuario>
-  node manage.js runserver [puerto]`);
+  node manage.js runserver [puerto] [--no-watch]`);
 }
 
 function main(args) {

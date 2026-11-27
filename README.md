@@ -37,13 +37,14 @@ Desde la raíz de un proyecto generado, ejecuta:
 npx --yes github:jurdin32/node-app-starter upgrade .
 ```
 
-El comando descarga la versión actual desde GitHub, actualiza los archivos de `framework/` y el campo `framework.version` del `package.json`. También migra `settings.js`/`settings.json` y las rutas existentes a la carpeta interna del proyecto, conservando las apps y manteniendo un `settings.js` de compatibilidad para el código anterior. No modifica la base de datos. Haz un backup o commit antes de actualizar; los archivos del runtime con el mismo nombre serán reemplazados.
+El comando descarga la versión actual desde GitHub, actualiza los archivos de `framework/` y el campo `framework.version` del `package.json`. También migra `settings.js`/`settings.json` y las rutas existentes a la carpeta interna del proyecto, conservando las apps y manteniendo un `settings.js` de compatibilidad. En gestores generados antiguos, actualiza las líneas necesarias de `manage.js` para la migración y el reinicio automático; no reemplaza el archivo completo. Crea `static/css/style.css` cuando falte, sin sobrescribir CSS existente. No modifica la base de datos. Haz un backup o commit antes de actualizar; los archivos del runtime con el mismo nombre serán reemplazados.
 
-El actualizador no reemplaza la bienvenida ni actualiza los scaffolds de `startapp` en proyectos existentes. Las mejoras del generador se aplican al crear proyectos o apps nuevas.
+El actualizador no reemplaza la bienvenida ni los archivos de tus apps. Las mejoras visuales del scaffold de `startapp` se aplican al crear apps nuevas.
 
 ## Funcionalidades
 
-- Apps modulares con URLs, vistas, modelos y templates.
+- Apps modulares con URLs, vistas, modelos, templates y CSS estático en `apps/<nombre>/static/css/`.
+- Servidor de desarrollo con reinicio automático al cambiar apps, configuración o runtime.
 - ORM SQLite nativo con CRUD, campos, claves foráneas y transacciones.
 - Templates con `{{ variables }}`, acceso por puntos, loops y escape HTML.
 - Sesiones, hash de contraseñas scrypt, protección CSRF y cierre de sesión.
@@ -53,7 +54,7 @@ El actualizador no reemplaza la bienvenida ni actualiza los scaffolds de `starta
 
 SQLite es el único driver incluido. Los clientes npm para otros motores son `pg` (PostgreSQL), `mysql2` (MySQL) y `mongodb` (MongoDB), pero este proyecto no incluye integraciones compatibles: instalarlos no basta para conectar el framework. Consulta la sección de [otros motores en la guía](./docs/index.html#postgresql). Las migraciones crean tablas faltantes, pero todavía no aplican cambios de esquema a tablas existentes.
 
-Antes de producción, configura `security.secureCookies: true` detrás de HTTPS. El límite de intentos de login es en memoria del proceso, por lo que un despliegue con varias instancias necesita almacenamiento compartido.
+En desarrollo, `node manage.js runserver` reinicia automáticamente cuando cambian los archivos vigilados. En producción desactiva el watcher con `NODE_ENV=production node manage.js runserver` o `node manage.js runserver --no-watch`. Antes de producción, configura `security.secureCookies: true` detrás de HTTPS. El límite de intentos de login es en memoria del proceso, por lo que un despliegue con varias instancias necesita almacenamiento compartido.
 
 ## Documentación y pruebas
 
